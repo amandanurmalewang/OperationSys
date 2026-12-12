@@ -1,4 +1,4 @@
-# New Operation Sys
+# Operation Sys
 
 Sistem internal tim Operation PT. Wisata Halal Indonesia — web statis (HTML/JS) dengan **Firebase** (Login + Firestore) dan di-host di **Vercel**.
 
@@ -21,7 +21,7 @@ Buat repo kosong **private** di GitHub, lalu dari folder project:
 ```bash
 git init -b main
 git add .
-git commit -m "Initial commit: New Operation Sys"
+git commit -m "Initial commit: Operation Sys"
 git remote add origin https://github.com/<akun>/<nama-repo>.git
 git push -u origin main
 ```
