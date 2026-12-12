@@ -26,7 +26,7 @@ function writeLog(e){if(!U)return Promise.resolve();return addDoc(collection(db,
 // ---------- Login / gerbang ----------
 function loginView(msg,mode='in'){
   const reg=mode=='reg';
-  showGate(`<h2>New Operation <span>Sys</span></h2><p class="gs">${reg?'Daftar akun tim':'Masuk untuk melanjutkan'}</p>${msg?`<div class="gm">${esc(msg)}</div>`:''}
+  showGate(`<h2>Operation <span>Sys</span></h2><p class="gs">${reg?'Daftar akun tim':'Masuk untuk melanjutkan'}</p>${msg?`<div class="gm">${esc(msg)}</div>`:''}
   <form id="lf">${reg?'<label>Nama<input name="name" required autocomplete="name"></label>':''}<label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="pw" type="password" required minlength="6" autocomplete="${reg?'new-password':'current-password'}"></label><button class="pri" style="width:100%;margin-top:6px">${reg?'Daftar':'Masuk'}</button></form>
   <button id="gg" style="width:100%;margin-top:10px">Masuk dengan Google</button>
   <p class="gl">${reg?'<a id="sw">Sudah punya akun? Masuk</a>':'<a id="sw">Daftar akun baru</a> · <a id="fp">Lupa password</a>'}</p>
@@ -103,7 +103,7 @@ function describe(col,id,o,n){ // -> {menu,ref,changes,note}
   if(col=='perl'){const [on,off]=setDiff(Object.keys(o||{}).filter(k=>o[k]),Object.keys(n||{}).filter(k=>n[k]));return{menu:'Perlengkapan',ref:APPX.label(col,null,id),changes:[...on.map(x=>({f:x,from:'',to:'✓ siap'})),...off.map(x=>({f:x,from:'siap',to:'belum'}))]}}
   if(id=='tldone'){const ch=[];new Set([...Object.keys(o||{}),...Object.keys(n||{})]).forEach(k=>{if(!!(o||{})[k]!==!!(n||{})[k]){const[c,rid,f]=k.split('|'),r=(DB[c]||[]).find(x=>x.id==rid);ch.push({f:(APPX.flabel(c,f)||f)+(r?' · '+(c=='groups'?APPX.label('groups',r):r.destinasi||''):''),from:'',to:(n||{})[k]?'ditandai selesai':'batal selesai'})}});return{menu:'Timelimit',ref:'',changes:ch.slice(0,25)}}
   if(id=='master'){const ch=[];new Set([...Object.keys(o||{}),...Object.keys(n||{})]).forEach(k=>{const[add,rem]=setDiff((o||{})[k],(n||{})[k]);if(add.length)ch.push({f:k,from:'',to:'+ '+add.join(', ')});if(rem.length)ch.push({f:k,from:rem.join(', '),to:'dihapus'})});return{menu:'Master Data',ref:'',changes:ch.slice(0,25)}}
-  return{menu:col=='product'?(n?.tipe||o?.tipe?'QTN '+(n?.tipe||o?.tipe):'Quotation'):APPX.menu[col],ref:APPX.label(col,n||o,id),changes:o&&n?fieldChanges(col,o,n):[]}}
+  return{menu:col=='product'?(n?.tipe||o?.tipe?'Quotation '+(n?.tipe||o?.tipe)+((n?.tipe||o?.tipe)=='Series'&&(n?.kategori||o?.kategori)?' '+(n?.kategori||o?.kategori):''):'Quotation'):APPX.menu[col],ref:APPX.label(col,n||o,id),changes:o&&n?fieldChanges(col,o,n):[]}}
 let busy=false,again=false,dirty=false,timer=null,failMsg='';
 async function pool(tasks,n=15){const it=tasks[Symbol.iterator]();await Promise.all(Array.from({length:Math.min(n,tasks.length)},async()=>{for(let t=it.next();!t.done;t=it.next())await t.value()}))}
 async function flush(){
