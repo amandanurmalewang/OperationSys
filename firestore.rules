@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Helper ----
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function mail() {
+      return request.auth.token.email.lower();
+    }
+    function allowedPath() {
+      return /databases/$(database)/documents/allowed/$(mail());
+    }
+    // Super Admin utama (hardcode). Ganti jika email berubah, lalu deploy ulang rules.
+    function isRoot() {
+      return signedIn() && mail() == 'amandanurmalewang@gmail.com';
+    }
+    // User yang didaftarkan Super Admin dan masih aktif
+    function isMember() {
+      return isRoot() || (signedIn() && exists(allowedPath()) && get(allowedPath()).data.active == true);
+    }
+    function isSuper() {
+      return isRoot() || (isMember() && get(allowedPath()).data.role == 'super_admin');
+    }
+
+    // ---- Data operasional: semua member boleh baca/tulis ----
+    match /{coll}/{id} {
+      allow read, write: if isMember() &&
+        coll in ['groups','push','release','product','productHighlight','offering',
+                 'review','files','tlSchedule','seatBlock','budgetPlan',
+                 'manifest','perl','meta'];
+    }
+
+    // ---- Daftar user yang boleh masuk ----
+    match /allowed/{email} {
+      allow get: if signedIn() && (isSuper() || mail() == email);
+      allow list: if isSuper();
+      allow create, update, delete: if isSuper();
+    }
+
+    // ---- Log aktivitas: hanya bisa ditambah (append-only), dibaca Super Admin ----
+    match /logs/{logId} {
+      allow create: if isMember()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == mail()
+        && request.resource.data.ts == request.time;
+      allow read: if isSuper();
+      allow update, delete: if false;
+    }
+  }
+}
