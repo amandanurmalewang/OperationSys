@@ -1,5 +1,5 @@
 // Login (Firebase Auth) + sinkronisasi data (Firestore) + log aktivitas.
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,GoogleAuthProvider,signInWithPopup,signOut,updateProfile} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,limit,startAfter,serverTimestamp,deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {FIREBASE_CONFIG,SUPER_EMAIL} from "./config.js";
@@ -138,6 +138,17 @@ async function pool2(items,fn,onp){let n=0;await pool(items.map(x=>async()=>{awa
 window.FBX={rootEmail:SUPER_EMAIL,
   async logout(){await writeLog({action:'logout'});await signOut(auth);location.reload()},
   async listUsers(){const s=await getDocs(collection(db,'allowed'));return s.docs.map(d=>({email:d.id,...d.data()}))},
+  // Buat akun email+password lewat instance Firebase kedua (supaya sesi Super Admin tidak berganti),
+  // lalu kirim email agar orangnya membuat password sendiri.
+  async inviteAccount(email,name){
+    const sapp=initializeApp(FIREBASE_CONFIG,'invite-'+Date.now()),sauth=getAuth(sapp);
+    try{const pw=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2))+'Aa1!xY';
+      const c=await createUserWithEmailAndPassword(sauth,email,pw);
+      try{await updateProfile(c.user,{displayName:name||''})}catch(e){}
+      await sendPasswordResetEmail(sauth,email);await signOut(sauth);return'created'}
+    catch(e){if(e.code=='auth/email-already-in-use')return'exists';throw e}
+    finally{try{await deleteApp(sapp)}catch(e){}}},
+  async resetPassword(email){await sendPasswordResetEmail(auth,email);await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'Email atur password',from:'',to:'dikirim ulang'}]})},
   async saveUser(u){const email=u.email.toLowerCase();await setDoc(doc(db,'allowed',email),{name:u.name||'',role:u.role||'staff',active:u.active!==false,updatedBy:ME.email,updatedAt:serverTimestamp()},{merge:true});
     await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'Role',from:'',to:u.role||'staff'},{f:'Status',from:'',to:u.active===false?'nonaktif':'aktif'}]})},
   async removeUser(email){await deleteDoc(doc(db,'allowed',email.toLowerCase()));await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'User',from:'',to:'dihapus'}]})},
