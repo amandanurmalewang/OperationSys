@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+.firebase/
+*.log
+.DS_Store
+# data operasional jangan masuk repo
+data-awal*.json
+new-operation-cadangan-*.json
