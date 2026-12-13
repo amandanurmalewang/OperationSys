@@ -1,6 +1,6 @@
 // Login (Firebase Auth) + sinkronisasi data (Firestore) + log aktivitas.
-import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,GoogleAuthProvider,signInWithPopup,signOut,updateProfile} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,sendEmailVerification,GoogleAuthProvider,signInWithPopup,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,limit,startAfter,serverTimestamp,deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {FIREBASE_CONFIG,SUPER_EMAIL} from "./config.js";
 
@@ -24,19 +24,11 @@ let U=null,ME=null,booted=false;
 function writeLog(e){if(!U)return Promise.resolve();return addDoc(collection(db,'logs'),{ts:serverTimestamp(),uid:U.uid,email:ME.email,name:ME.name,...e}).catch(x=>console.warn('log gagal',x))}
 
 // ---------- Login / gerbang ----------
-function loginView(msg,mode='in'){
-  const reg=mode=='reg';
-  showGate(`<h2>Operation <span>Sys</span></h2><p class="gs">${reg?'Daftar akun tim':'Masuk untuk melanjutkan'}</p>${msg?`<div class="gm">${esc(msg)}</div>`:''}
-  <form id="lf">${reg?'<label>Nama<input name="name" required autocomplete="name"></label>':''}<label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="pw" type="password" required minlength="6" autocomplete="${reg?'new-password':'current-password'}"></label><button class="pri" style="width:100%;margin-top:6px">${reg?'Daftar':'Masuk'}</button></form>
-  <button id="gg" style="width:100%;margin-top:10px">Masuk dengan Google</button>
-  <p class="gl">${reg?'<a id="sw">Sudah punya akun? Masuk</a>':'<a id="sw">Daftar akun baru</a> · <a id="fp">Lupa password</a>'}</p>
-  <p class="gs" style="font-size:.8rem">${reg?'Hanya email yang sudah didaftarkan Super Admin yang bisa dipakai.':''}</p>`);
-  $('sw').onclick=()=>loginView('',reg?'in':'reg');
-  if($('fp'))$('fp').onclick=async()=>{const em=$('lf').elements.email.value.trim();if(!em)return loginView('Isi email dulu, lalu klik "Lupa password".');try{await sendPasswordResetEmail(auth,em)}catch(e){}loginView('Jika email terdaftar, link reset password sudah dikirim.')};
-  $('gg').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){const m=emsg(e);if(m)loginView(m,mode)}};
-  $('lf').onsubmit=async ev=>{ev.preventDefault();const f=ev.target.elements,em=f.email.value.trim(),pw=f.pw.value;
-    try{if(reg){const c=await createUserWithEmailAndPassword(auth,em,pw);await updateProfile(c.user,{displayName:f.name.value.trim()});await sendEmailVerification(c.user);verifyView(c.user)}else await signInWithEmailAndPassword(auth,em,pw)}
-    catch(e){loginView(emsg(e),mode)}}}
+function loginView(msg){
+  showGate(`<h2>Operation <span>Sys</span></h2><p class="gs">Masuk untuk melanjutkan</p>${msg?`<div class="gm">${esc(msg)}</div>`:''}
+  <button class="pri" id="gg" style="width:100%;margin-top:10px">Masuk dengan Google</button>
+  <p class="gs" style="font-size:.8rem;margin-top:12px">Gunakan akun Gmail yang sudah didaftarkan Super Admin.</p>`);
+  $('gg').onclick=async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){const x=emsg(e);if(x)loginView(x)}}}
 function verifyView(u){showGate(`<h2>Verifikasi email</h2><p>Kami mengirim link verifikasi ke <b>${esc(u.email)}</b>. Buka emailnya (cek juga folder spam), klik link-nya, lalu tekan tombol di bawah.</p><button class="pri" id="vd" style="width:100%">Saya sudah verifikasi</button><button id="vr" style="width:100%;margin-top:8px">Kirim ulang email</button><p class="gl"><a id="vo">Keluar</a></p>`);
   $('vd').onclick=async()=>{try{await u.reload();await u.getIdToken(true)}catch(e){}handleUser(auth.currentUser)};
   $('vr').onclick=async()=>{try{await sendEmailVerification(u);$('vr').textContent='Terkirim ✓'}catch(e){$('vr').textContent=emsg(e)}};
@@ -101,7 +93,7 @@ const setDiff=(a,b)=>[(b||[]).filter(x=>!(a||[]).includes(x)),(a||[]).filter(x=>
 function describe(col,id,o,n){ // -> {menu,ref,changes,note}
   if(col=='manifest')return{menu:'Manifest',ref:APPX.label(col,null,id),changes:[{f:'Peserta',from:String((o||[]).length),to:String((n||[]).length)}],note:'data peserta diubah'};
   if(col=='perl'){const [on,off]=setDiff(Object.keys(o||{}).filter(k=>o[k]),Object.keys(n||{}).filter(k=>n[k]));return{menu:'Perlengkapan',ref:APPX.label(col,null,id),changes:[...on.map(x=>({f:x,from:'',to:'✓ siap'})),...off.map(x=>({f:x,from:'siap',to:'belum'}))]}}
-  if(id=='tldone'){const ch=[];new Set([...Object.keys(o||{}),...Object.keys(n||{})]).forEach(k=>{if(!!(o||{})[k]!==!!(n||{})[k]){const[c,rid,f]=k.split('|'),r=(DB[c]||[]).find(x=>x.id==rid);ch.push({f:(APPX.flabel(c,f)||f)+(r?' · '+(c=='groups'?APPX.label('groups',r):r.destinasi||''):''),from:'',to:(n||{})[k]?'ditandai selesai':'batal selesai'})}});return{menu:'Timelimit',ref:'',changes:ch.slice(0,25)}}
+  if(id=='tldone'){const ch=[];new Set([...Object.keys(o||{}),...Object.keys(n||{})]).forEach(k=>{if((o||{})[k]!==(n||{})[k]){const[c,rid,f]=k.split('|'),r=(DB[c]||[]).find(x=>x.id==rid);ch.push({f:(APPX.flabel(c,f)||f)+(r?' · '+(c=='groups'?APPX.label('groups',r):r.destinasi||''):''),from:'',to:(n||{})[k]?'ditandai selesai':'batal selesai'})}});return{menu:'Timelimit',ref:'',changes:ch.slice(0,25)}}
   if(id=='master'){const ch=[];new Set([...Object.keys(o||{}),...Object.keys(n||{})]).forEach(k=>{const[add,rem]=setDiff((o||{})[k],(n||{})[k]);if(add.length)ch.push({f:k,from:'',to:'+ '+add.join(', ')});if(rem.length)ch.push({f:k,from:rem.join(', '),to:'dihapus'})});return{menu:'Master Data',ref:'',changes:ch.slice(0,25)}}
   return{menu:col=='product'?(n?.tipe||o?.tipe?'Quotation '+(n?.tipe||o?.tipe)+((n?.tipe||o?.tipe)=='Series'&&(n?.kategori||o?.kategori)?' '+(n?.kategori||o?.kategori):''):'Quotation'):APPX.menu[col],ref:APPX.label(col,n||o,id),changes:o&&n?fieldChanges(col,o,n):[]}}
 let busy=false,again=false,dirty=false,timer=null,failMsg='';
@@ -138,17 +130,6 @@ async function pool2(items,fn,onp){let n=0;await pool(items.map(x=>async()=>{awa
 window.FBX={rootEmail:SUPER_EMAIL,
   async logout(){await writeLog({action:'logout'});await signOut(auth);location.reload()},
   async listUsers(){const s=await getDocs(collection(db,'allowed'));return s.docs.map(d=>({email:d.id,...d.data()}))},
-  // Buat akun email+password lewat instance Firebase kedua (supaya sesi Super Admin tidak berganti),
-  // lalu kirim email agar orangnya membuat password sendiri.
-  async inviteAccount(email,name){
-    const sapp=initializeApp(FIREBASE_CONFIG,'invite-'+Date.now()),sauth=getAuth(sapp);
-    try{const pw=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2))+'Aa1!xY';
-      const c=await createUserWithEmailAndPassword(sauth,email,pw);
-      try{await updateProfile(c.user,{displayName:name||''})}catch(e){}
-      await sendPasswordResetEmail(sauth,email);await signOut(sauth);return'created'}
-    catch(e){if(e.code=='auth/email-already-in-use')return'exists';throw e}
-    finally{try{await deleteApp(sapp)}catch(e){}}},
-  async resetPassword(email){await sendPasswordResetEmail(auth,email);await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'Email atur password',from:'',to:'dikirim ulang'}]})},
   async saveUser(u){const email=u.email.toLowerCase();await setDoc(doc(db,'allowed',email),{name:u.name||'',role:u.role||'staff',active:u.active!==false,updatedBy:ME.email,updatedAt:serverTimestamp()},{merge:true});
     await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'Role',from:'',to:u.role||'staff'},{f:'Status',from:'',to:u.active===false?'nonaktif':'aktif'}]})},
   async removeUser(email){await deleteDoc(doc(db,'allowed',email.toLowerCase()));await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'User',from:'',to:'dihapus'}]})},
