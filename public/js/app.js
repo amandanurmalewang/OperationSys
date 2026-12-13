@@ -1,386 +1,69 @@
-// ================= UTIL =================
-const $=id=>document.getElementById(id);
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const BL=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-const MON={jan:0,feb:1,peb:1,mar:2,apr:3,mei:4,may:4,jun:5,jul:6,agu:7,ags:7,aug:7,sep:8,okt:9,oct:9,nov:10,des:11,dec:11};
-const n=v=>Number(v)||0, rp=v=>Math.round(n(v)).toLocaleString('id-ID'), pct=(a,b)=>b?Math.round(a/b*100):null;
-const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
-const dOf=s=>{if(!s||!/^\d{4}-\d\d-\d\d$/.test(s))return null;const d=new Date(s+'T00:00:00');return isNaN(d)?null:d};
-const diff=s=>{const d=dOf(s);return d?Math.round((d-today())/864e5):null};
-const fdate=s=>{const d=dOf(s);return d?d.getDate()+' '+BL[d.getMonth()].slice(0,3)+' '+d.getFullYear():esc(s||'–')};
-const mk=(y,m,d)=>{const x=new Date(y,m,d);return x.getMonth()==m&&x.getDate()==d?x:null};
-// ================= INPUT TANGGAL dd/mm/yyyy (tersimpan tetap yyyy-mm-dd) =================
-const i2d=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);return m?m[3]+'/'+m[2]+'/'+m[1]+(m[4]?' '+m[4]+':'+m[5]:''):''};
-const d2i=(s,t)=>{const m=String(s||'').match(t?/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/:/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m||+m[3]<1900||(t&&(+m[4]>23||+m[5]>59)))return null;const d=mk(+m[3],m[2]-1,+m[1]);return d?iso(d)+(t?'T'+m[4]+':'+m[5]:''):null};
-const maskD=(v,t)=>{const d=String(v).replace(/\D/g,'').slice(0,t?12:8);let o=d.slice(0,2);if(d.length>2)o+='/'+d.slice(2,4);if(d.length>4)o+='/'+d.slice(4,8);if(t&&d.length>8)o+=' '+d.slice(8,10);if(t&&d.length>10)o+=':'+d.slice(10,12);return o};
-const dtIn=(attrs,v,t,req)=>`<span class="dtw"><input class="dtx" ${t?'data-t="1"':''} ${req?'required':''} inputmode="numeric" autocomplete="off" placeholder="${t?'dd/mm/yyyy jj:mm':'dd/mm/yyyy'}" maxlength="${t?16:10}" value="${esc(i2d(v))}"><input type="hidden" ${attrs} value="${esc(v||'')}"><button type="button" class="dtp" tabindex="-1" title="Pilih dari kalender">📅</button><input type="${t?'datetime-local':'date'}" class="dtn" tabindex="-1" aria-hidden="true"></span>`;
-function bindDates(root){root.querySelectorAll('.dtw').forEach(w=>{if(w._b)return;w._b=1;
- const x=w.querySelector('.dtx'),h=w.querySelector('input[type=hidden]'),pk=w.querySelector('.dtn'),t=!!x.dataset.t;
- const sync=()=>{const v=x.value?d2i(x.value,t):'';if(v===null){x.setCustomValidity('Isi lengkap dengan format '+x.placeholder);return}x.setCustomValidity('');if(h.value!==v){h.value=v;['input','change'].forEach(ev=>h.dispatchEvent(new Event(ev,{bubbles:true})))}};
- x.addEventListener('input',()=>{const m=maskD(x.value,t);if(m!==x.value)x.value=m;sync()});
- w.querySelector('.dtp').onclick=()=>{try{pk.value=h.value||'';pk.showPicker()}catch(e){try{pk.focus();pk.click()}catch(_){}}};
- pk.onchange=()=>{x.value=i2d(pk.value);sync()}})}
+# Operation Sys
 
-// ================= FLIGHT DETAILS: baris penerbangan (tambah baris untuk transit) =================
-const FDIR=['Berangkat','Kembali'];
-const flRow=(r,i)=>{r=r||{};return`<tr><td class="fno">${i+1}</td><td><select class="fa"><option value=""></option>${optList(DB.master.airline||[],r.airline||'').map(o=>`<option ${o==r.airline?'selected':''}>${esc(o)}</option>`).join('')}</select></td><td><input class="fn" value="${esc(r.no||'')}" placeholder="mis. SV 817"></td><td><select class="fd"><option value=""></option>${FDIR.map(o=>`<option ${o==r.arah?'selected':''}>${o}</option>`).join('')}</select></td><td><input class="fs" value="${esc(r.sektor||'')}" placeholder="mis. CGK-JED"></td><td>${dtIn('class="fdep"',r.dep,1)}</td><td>${dtIn('class="farr"',r.arr,1)}</td><td class="act"><a class="fx" style="color:var(--s-can)">Hapus</a></td></tr>`};
-const flBox=(f,v)=>{const a=Array.isArray(v)&&v.length?v:[{}];return`<div class="flb" data-fl><div class="tbl" style="margin:0"><table class="ft"><thead><tr><th rowspan="2">No</th><th rowspan="2">Nama Maskapai</th><th rowspan="2">Nomor Penerbangan</th><th rowspan="2">Arah</th><th rowspan="2">Sektor</th><th colspan="2">Waktu Penerbangan</th><th rowspan="2">Opsi</th></tr><tr><th>Berangkat</th><th>Tiba</th></tr></thead><tbody>${a.map((r,i)=>flRow(r,i)).join('')}</tbody></table></div><div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="sm" data-fadd>+ Tambah Penerbangan</button><small style="color:var(--mute)">Tambah baris untuk penerbangan transit / sambungan</small></div>${f._old?`<div class="note" style="margin:8px 0 0">Catatan lama: ${esc(f._old)}</div>`:''}<input type="hidden" name="${f.k}" value="${esc(JSON.stringify(Array.isArray(v)?v:[]))}"></div>`};
-function bindFlights(root){root.querySelectorAll('[data-fl]').forEach(b=>{if(b._b)return;b._b=1;
- const h=b.querySelector('input[name]'),tb=b.querySelector('tbody'),q=(r,x)=>r.querySelector(x);
- const sync=()=>{[...tb.rows].forEach((r,i)=>q(r,'.fno').textContent=i+1);h.value=JSON.stringify([...tb.rows].map(r=>({airline:q(r,'.fa').value,no:q(r,'.fn').value.trim(),arah:q(r,'.fd').value,sektor:q(r,'.fs').value.trim(),dep:q(r,'.fdep').value,arr:q(r,'.farr').value})).filter(x=>Object.values(x).some(Boolean)))};
- b.addEventListener('input',sync);b.addEventListener('change',sync);
- q(b,'[data-fadd]').onclick=()=>{tb.insertAdjacentHTML('beforeend',flRow({},tb.rows.length));bindDates(b);sync()};
- b.addEventListener('click',e=>{const x=e.target.closest('.fx');if(x){x.closest('tr').remove();sync()}})})}
-function parseStart(per){const s=String(per||''),dm=s.match(/^\s*(\d{1,2})/),ms=[...s.matchAll(/[A-Za-z]{3,}/g)].map(x=>MON[x[0].slice(0,3).toLowerCase()]).filter(x=>x!==undefined),ys=[...s.matchAll(/\b(20\d\d)\b/g)].map(x=>+x[1]);
- if(!dm||!ms.length||!ys.length)return null;let y=ys[0];if(ys.length==1&&ms.length>1&&ms[1]<ms[0])y--;const d=mk(y,ms[0],+dm[1]);return d?iso(d):null}
+Sistem internal tim Operation PT. Wisata Halal Indonesia — web statis (HTML/JS) dengan **Firebase** (Login + Firestore) dan di-host di **Vercel**.
 
-// ================= STATUS =================
-const ST=['Materialized','Belum Materialized','Issued','Cancel'],STV={Materialized:'mat','Belum Materialized':'bel',Issued:'iss',Cancel:'can'};
-const badge=v=>v?`<span class="bdg" style="background:var(--s-${STV[v]||'bel'});color:var(--s-${STV[v]||'bel'}-t)">${esc(v)}</span>`:'–';
-const PS={Belum:'bel',Proses:'pro',Done:'don'},pbadge=v=>`<span class="bdg" style="background:var(--p-${PS[v]});color:var(--p-${PS[v]}-t)">${v}</span>`;
-const PROG=['-','PROCESS','DONE','CANCEL'];
-const TLF=[['tlDp','DP / Deposit'],['tlFp','Full Payment'],['tlNameIn','Name In'],['tlTtl','Issued Tiket (TTL)'],['tlDoc','Dokumen / Visa']];
+- Login hanya lewat Google, hanya untuk email yang didaftarkan Super Admin
+- Role: **Super Admin** (kelola user, log aktivitas, impor/ekspor) dan **Staff**
+- **Log aktivitas**: siapa mengubah apa, kapan, nilai sebelum → sesudah (hanya bisa ditambah, tidak bisa diubah/dihapus)
+- Tidak ada build step: isi folder `public/` langsung disajikan
 
-// ================= MASTER DATA (sumber dropdown) =================
-const MK={destinasi:['Destinasi',[['groups','destinasi'],['push','destinasi'],['release','destinasi'],['budgetPlan','destinasi']]],
- airline:['Airlines',[['groups','airlines'],['push','airline'],['seatBlock','airline'],['productHighlight','airline'],['tlSchedule','maskapai'],['budgetPlan','airlines'],['product','airline']]],
- tourLeader:['Tour Leader',[['groups','tourLeader'],['review','tourLeader'],['tlSchedule','tourLeader']]],
- landOperator:['Land Operator',[['groups','landOperator'],['review','landOperator'],['files','landOperator'],['product','landOperator']]],
- cs:['CS',[['release','cs']]],pic:['PIC',[['product','pic']]],
- perlengkapan:['Item Perlengkapan',[]],dokumen:['Dokumen Peserta',[]]};
-const DEF_PERL=['Koper','Totebag','Buku doa','Sajadah','Kain ihram / mukena','ID card','Luggage tag','Banner'],DEF_DOK=['Paspor','Foto','KTP','KK','Visa'];
+```
+public/            situs (index.html, js/app.js, js/main.js, js/config.js)
+firestore.rules    aturan keamanan database  ← wajib di-deploy
+firebase.json      konfigurasi deploy rules
+vercel.json        konfigurasi Vercel (output = public/)
+```
 
-// ================= SKEMA MODUL =================
-const sel=o=>({type:'select',opt:o}),cb=m=>({type:'combo',m});
-const F=(k,l,x={})=>({k,l,...x});
-const S=[
-{id:'qtnSU',col:'product',fix:{tipe:'Series',kategori:'Umroh'},title:'Quotation Series Umroh',sheet:'SERIES – QUOTATION',fields:[F('produk','Produk',{list:1,req:1}),F('pic','PIC',{...cb('pic'),list:1}),F('totalSeat','Total Seat',{list:1}),F('specialReq','Special Req'),F('tanggal','Tanggal',{type:'date',list:1}),F('airline','Airline',{...cb('airline'),list:1}),F('flights','Flight Details',{type:'flights'}),F('landOperator','Land Operator',{...cb('landOperator'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('progress','Progress',{...sel(['-','PROCESS','DONE']),list:1}),F('checklist','Checklist',{type:'check'})]},
-{id:'qtnSL',col:'product',fix:{tipe:'Series',kategori:'Leisure'},dflt:{kategori:'Leisure'},title:'Quotation Series Leisure',sheet:'SERIES – QUOTATION',fields:[F('produk','Produk',{list:1,req:1}),F('pic','PIC',{...cb('pic'),list:1}),F('totalSeat','Total Seat',{list:1}),F('specialReq','Special Req'),F('tanggal','Tanggal',{type:'date',list:1}),F('airline','Airline',{...cb('airline'),list:1}),F('flights','Flight Details',{type:'flights'}),F('landOperator','Land Operator',{...cb('landOperator'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('progress','Progress',{...sel(['-','PROCESS','DONE']),list:1}),F('checklist','Checklist',{type:'check'})]},
-{id:'katalog',col:'productHighlight',title:'Katalog / Itinerary',sheet:'PRODUCT HIGHLIGHT',fields:[F('bulan','Bulan',{...sel(BL),list:1}),F('produk','Produk',{list:1,req:1}),F('tanggal','Tanggal',{list:1}),F('airline','Airline',{...cb('airline'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('maxDisc','Max Disc / pax',{type:'number'}),F('tipping','Tipping / Visa / Biaya lain',{type:'textarea'}),F('highlight','Highlight',{type:'textarea'}),F('status','Status',{...sel(['AVAILABLE','SOLD','CANCEL']),list:1}),F('itinerary','Itinerary (per hari)',{type:'textarea'}),F('gambar','Gambar / flyer',{type:'img',list:1})]},
-{id:'qtnI',col:'product',fix:{tipe:'Incentive'},title:'Quotation Incentive',sheet:'INCENTIVE – QUOTATION',fields:[F('client','Nama Client / Perusahaan',{list:1}),F('picClient','PIC Client'),F('produk','Nama Program',{list:1,req:1}),F('pic','PIC',{...cb('pic'),list:1}),F('totalSeat','Total Seat',{list:1}),F('specialReq','Special Req'),F('tanggal','Tanggal',{type:'date',list:1}),F('airline','Airline',{...cb('airline')}),F('flights','Flight Details',{type:'flights'}),F('landOperator','Land Operator',{...cb('landOperator'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('progress','Progress',{...sel(['-','PROCESS','DONE']),list:1}),F('checklist','Checklist',{type:'check'})]},
-{id:'offering',title:'Offering / Penawaran',sheet:'OFFERING',fields:[F('client','Client',{list:1}),F('judul','Judul Penawaran',{list:1}),F('periode','Periode',{list:1}),F('pax','Jumlah Pax',{type:'number',list:1}),F('harga','Harga / pax (IDR)',{type:'number',list:1}),F('status','Status',{...sel(['Draft','Dikirim','Deal','Batal']),list:1}),F('deskripsi','Deskripsi / Highlight',{type:'textarea'}),F('gambar','Gambar penawaran',{type:'img',list:1})]},
-{id:'groups',title:'Monthly Report',sheet:'NEW OPERATION – REPORT',fields:[
- F('tahun','Tahun',{type:'number',sec:'Info grup'}),F('bulan','Bulan',{...sel(BL),list:1}),F('destinasi','Destinasi',{...cb('destinasi'),list:1,req:1}),F('periode','Tanggal (teks)',{list:1}),F('tglBerangkat','Tgl berangkat',{type:'date'}),F('tglPulang','Tgl pulang',{type:'date'}),F('airlines','Airlines',{...cb('airline'),list:1}),F('kategori','Kategori',{...sel(['Leisure','Incentive','Umroh','Ticket Only']),list:1}),F('status','Status',{type:'status',list:1}),F('blockingSeat','Blocking Seat',{type:'number',list:1}),F('actualSeat','Actual Seat',{type:'number',list:1}),F('tourLeader','Tour Leader',{...cb('tourLeader'),list:1}),F('landOperator','Land Operator',cb('landOperator')),
- F('tlDp','DP / Deposit',{type:'date',sec:'Timelimit'}),F('tlFp','Full Payment',{type:'date'}),F('tlNameIn','Name In',{type:'date'}),F('tlTtl','Issued Tiket (TTL)',{type:'date'}),F('tlDoc','Dokumen / Visa',{type:'date'}),F('tlCatatan','Catatan timelimit',{type:'textarea'}),
- F('nameIn','Name In',{...sel(PROG),sec:'Progress'}),F('issuedTicket','Issued Ticket',sel([...PROG,'LA ONLY'])),F('finalItin','Final Itinerary',sel(PROG)),
- F('visa','Jenis Visa',{...sel(['NON VISA','EVISA','VOA','VISA GROUP','SCHENGEN','WAIVER/JAVES/EVISA','LA ONLY']),sec:'Visa & paspor'}),F('visaCollect','Visa: Collect Data',{type:'number'}),F('visaProcess','Visa: On Process',{type:'number'}),F('visaReject','Visa: Reject',{type:'number'}),F('visaApproved','Visa: Approved',{type:'number'}),F('pasporWHI','Paspor di WHI',{type:'number'}),F('pasporPeserta','Paspor di Peserta',{type:'number'}),
- F('remarks','Catatan / Remarks',{type:'textarea',sec:'Catatan & report after trip'}),F('handling','Report: Handling'),F('reportVideo','Report Video',sel(['Yes','No'])),F('reportTour','Report Tour',sel(['Yes','No'])),F('loReport','Report: Land Operator',{type:'textarea'}),F('details','Report: Details',{type:'textarea'})]},
-{id:'review',title:'Report After Trip',sheet:'REPORT TL & LO',fields:[F('grupId','Grup',{type:'group',list:1,req:1}),F('tourLeader','Tour Leader',{...cb('tourLeader'),list:1}),F('skorTL','Nilai TL (1-5)',{...sel([1,2,3,4,5]),list:1}),F('plusTL','TL – Plus',{type:'textarea'}),F('minusTL','TL – Minus',{type:'textarea'}),F('landOperator','Land Operator',{...cb('landOperator'),list:1}),F('skorLO','Nilai LO (1-5)',{...sel([1,2,3,4,5]),list:1}),F('plusLO','LO – Plus',{type:'textarea'}),F('minusLO','LO – Minus',{type:'textarea'}),F('hotel','Hotel'),F('makan','Makan'),F('bus','Bus & Driver'),F('guide','Guide'),F('masukan','Masukan',{type:'textarea'})]},
-{id:'tlSchedule',title:'Jadwal Tour Leader',sheet:'JADWAL TL',fields:[F('paket','Paket',{list:1}),F('bulan','Bulan',{...sel(BL),list:1}),F('tanggal','Tanggal',{list:1}),F('seat','Jumlah Seat',{list:1}),F('maskapai','Maskapai',cb('airline')),F('harga','Harga Paket',{type:'number'}),F('tourLeader','Tour Leader',{...cb('tourLeader'),list:1}),F('status','Status',{...sel(['-','CONFIRM','CANCEL']),list:1})]},
-{id:'seatBlock',title:'Seat Block Airline',sheet:'SEAT BLOCK',fields:[F('airline','Airline',{...cb('airline'),list:1}),F('departure','Departure Date',{type:'date',list:1}),F('return','Return Date',{type:'date'}),F('blockSeat','Block Seat',{type:'number',list:1}),F('booked','Actual Booked',{type:'number',list:1}),F('releaseNotice','Block Release Notice',{type:'date',list:1}),F('pttn','PTTN'),F('pnr','PNR',{list:1})]},
-{id:'budgetPlan',title:'Budget Plan',sheet:'BUDGET PLAN',fields:[F('destinasi','Destinasi',{...cb('destinasi'),list:1}),F('tanggal','Tanggal',{list:1}),F('airlines','Airlines',cb('airline')),F('kategori','Kategori',{...sel(['Leisure','Incentive','Umroh']),list:1}),F('blockingSeat','Blocking Seat',{type:'number',list:1}),F('marginGroup','Margin Group / pax',{type:'number'}),F('marginAddOn','Margin Add On',{type:'number'}),F('actualSeat','Actual Seat',{type:'number',list:1}),F('actualMargin','Actual Margin',{type:'number',list:1})]},
-{id:'files',title:'Penawaran LA & Invoice',sheet:'FOLDER',fields:[F('jenis','Jenis',{...sel(['Penawaran LA','Invoice']),list:1}),F('grupId','Grup',{type:'group',list:1}),F('landOperator','Land Operator / Vendor',{...cb('landOperator'),list:1}),F('noInvoice','No. Dokumen',{list:1}),F('nominal','Nominal (IDR)',{type:'number',list:1}),F('jatuhTempo','Jatuh tempo',{type:'date'}),F('file','File (PDF/gambar)',{type:'file',list:1}),F('cekOps','Dicek Operation',{type:'check',list:1}),F('cekRizal','Dicek Rizal',{type:'check',list:1}),F('cekYun','Dicek Ka Yun',{type:'check',list:1}),F('catatan','Catatan',{type:'textarea'})]},
-{id:'push',title:'Push Selling',sheet:'PUSH SELLING',fields:[F('tahun','Tahun',{type:'number'}),F('bulan','Bulan report',sel(BL)),F('destinasi','Destinasi',{...cb('destinasi'),req:1}),F('tanggal','Tanggal'),F('airline','Airline',cb('airline')),F('status','Status',{type:'status'}),F('urgent','Urgent',{type:'check'}),F('blockSeat','Block Seat',{type:'number'}),F('actualSeat','Actual Seat',{type:'number'}),F('tlOp','Timelimit OP',{type:'date'}),F('tlDoc','Timelimit Dokumen',{type:'date'}),F('catatan','Catatan',{type:'textarea'})]},
-{id:'release',title:'Produk Release',sheet:'PRODUK RELEASE',fields:[F('tahun','Tahun',{type:'number'}),F('bulan','Bulan report',sel(BL)),F('destinasi','Destinasi',{...cb('destinasi'),req:1}),F('tanggal','Tanggal'),F('cs','CS',cb('cs')),F('status','Status',{type:'status'}),F('grupId','Grup terkait',{type:'group'}),F('kategori','Kategori',sel(['Leisure','Incentive'])),F('detail','Detail',sel(['Release','Flyer','Itinerary','Quotation','WHISys','Cancel'])),F('harga','Harga Release',{type:'number'}),F('catatan','Catatan',{type:'textarea'})]}];
-const SS=id=>S.find(s=>s.id==id);
+## Langkah setup (±20 menit)
 
-// ================= DATABASE (disinkronkan ke Firestore oleh main.js) =================
-const ARR=['groups','push','release','product','productHighlight','offering','review','files','tlSchedule','seatBlock','budgetPlan'];
-const DB={},rows=c=>DB[c]||(DB[c]=[]);
-let ME={email:'',name:'',role:'staff'},SYNC='',started=false;
-const isSuper=()=>ME.role=='super_admin';
-const gById=id=>rows('groups').find(g=>g.id==id);
-const glab=g=>g?`${g.destinasi||'?'} | ${g.periode||fdate(g.tglBerangkat)}`:'(grup tidak ditemukan)';
-const up=v=>String(v??'').trim().replace(/\s+/g,' ').toUpperCase();
-const newId=()=>'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function sortCol(c){const a=DB[c];if(!a)return;if(c=='groups')a.sort((x,y)=>String(x.tglBerangkat||'9999').localeCompare(String(y.tglBerangkat||'9999'))||(x.ord??0)-(y.ord??0));else a.sort((x,y)=>(x.ord??0)-(y.ord??0))}
-function addRow(c,d){const r={...d,id:newId(),ord:-Date.now()};rows(c).push(r);sortCol(c);return r}
-function ensure(d){ARR.forEach(c=>d[c]=d[c]||[]);d.manifest=d.manifest||{};d.perl=d.perl||{};d.tldone=d.tldone||{};if(!d.master)d.master={};
- Object.entries(MK).forEach(([m,[,src]])=>{if(d.master[m]!==undefined)return;if(m=='perlengkapan'){d.master[m]=[...DEF_PERL];return}if(m=='dokumen'){d.master[m]=[...DEF_DOK];return}
-  const s=new Set();src.forEach(([c,k])=>(d[c]||[]).forEach(r=>{const v=r[k];if(v)s.add(String(v).trim())}));d.master[m]=[...s].sort()});return d}
-function toast(m,err){const t=document.createElement('div');t.textContent=m;if(err)t.className='err';$('toast').appendChild(t);setTimeout(()=>t.remove(),err?9000:2600)}
-function save(){if(window.APP_HOOKS)window.APP_HOOKS.save();return true}
-function addMaster(m,v){v=String(v||'').trim();if(!m||!v)return;const L=DB.master[m]=DB.master[m]||[];if(!L.includes(v)){L.push(v);L.sort()}}
-// label untuk log aktivitas
-const COLMENU={groups:'Monthly Report',push:'Push Selling',release:'Produk Release',product:'Quotation',productHighlight:'Katalog / Itinerary',offering:'Offering',review:'Report After Trip',files:'Penawaran LA & Invoice',tlSchedule:'Jadwal Tour Leader',seatBlock:'Seat Block',budgetPlan:'Budget Plan',manifest:'Manifest',perl:'Perlengkapan',tldone:'Timelimit',master:'Master Data'};
-function logLabel(c,d,id){d=d||{};if(c=='groups')return glab(d);if(c=='review'||c=='files')return(d.jenis?d.jenis+' · ':'')+glab(gById(d.grupId));if(c=='manifest'||c=='perl')return glab(gById(id));if(c=='tldone'||c=='master')return'';
- if(c=='push'||c=='release')return[d.destinasi,d.tanggal].filter(Boolean).join(' | ');return[d.tipe,d.produk||d.judul||d.paket||d.airline||d.noInvoice||d.destinasi||d.client].filter(Boolean).join(' · ')}
-function fieldLabel(c,k){if(k=='qt')return'Quotation';for(const s of S){if((s.col||s.id)!=c)continue;const f=s.fields.find(x=>x.k==k);if(f)return f.l}return k}
-function fieldValue(c,k,v){if(v===undefined||v===null||v==='')return'';if(typeof v=='string'&&v.startsWith('data:'))return'(file)';if(k=='grupId')return glab(gById(v));if(k=='flights'&&Array.isArray(v))return v.map(r=>[r.airline,r.no,r.sektor].filter(Boolean).join(' ')).filter(Boolean).join(' → ');if(typeof v=='boolean')return v?'Ya':'Tidak';if(typeof v=='object')return JSON.stringify(v).slice(0,140);return String(v).slice(0,140)}
+### 1. Naikkan ke GitHub (akun yang dipilih)
+Buat repo kosong **private** di GitHub, lalu dari folder project:
+```bash
+git init -b main
+git add .
+git commit -m "Initial commit: Operation Sys"
+git remote add origin https://github.com/<akun>/<nama-repo>.git
+git push -u origin main
+```
+> Repo hanya berisi kode. Data operasional (`data-awal*.json`, file cadangan) sudah di-`.gitignore`.
 
-// ================= LAYOUT / NAV =================
-const NAV=[['',['dashboard']],['PRODUCT',['qtnSU','qtnSL','katalog']],['INCENTIVE',['qtnI','offering']],['DOCUMENT',['manifest','perlDok']],['REPORT',['groups','review','tlSchedule','seatBlock','budgetPlan']],['OUTPUT',['outGroup','outTL','outLO']],['FOLDER',['files']],['PENGATURAN',['master','users','logs','dataio']]];
-const TITLE={dashboard:'Dashboard',manifest:'Manifest per Grup',perlDok:'Perlengkapan & Dokumen',outGroup:'Report per Grup',outTL:'Tour Leader Report',outLO:'Land Operator Report',master:'Master Data',users:'Kelola User',logs:'Log Aktivitas',dataio:'Impor / Ekspor Data'};
-const SUPERONLY=['users','logs','dataio'];
-let cur='dashboard',q='',OPEN={};
-const ttl=id=>TITLE[id]||SS(id)?.title||id;
-function side(){NAV.forEach(([g,ids])=>{if(g&&ids.includes(cur)&&OPEN[g]===undefined)OPEN[g]=1});
- const vis=ids=>ids.filter(id=>!SUPERONLY.includes(id)||isSuper());
- $('side').innerHTML='<h1>Operation <span>Sys</span></h1>'+NAV.map(([g,all])=>{const ids=vis(all);if(!ids.length)return'';return(g?`<div class="nh ${OPEN[g]?'op':''}" data-g="${g}">${g}<span>${OPEN[g]?'▾':'▸'}</span></div>`:'')+(!g||OPEN[g]?ids.map(id=>`<button class="${id==cur?'on':''} ${g?'sub':''}" data-m="${id}">${ttl(id)}</button>`).join(''):'')}).join('')+`<small><b style="color:#fff">${esc(ME.name||ME.email)}</b><br>${isSuper()?'Super Admin':'Staff'}<br><span id="syncst">${esc(SYNC)}</span><br><a id="lo">Keluar</a></small>`;
- $('side').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(b.dataset.m));
- $('side').querySelectorAll('[data-g]').forEach(h=>h.onclick=()=>{OPEN[h.dataset.g]=!OPEN[h.dataset.g];side()});
- $('lo').onclick=()=>window.FBX.logout()}
-function go(id){if(SUPERONLY.includes(id)&&!isSuper())return;cur=id;q='';gsel='';render();window.scrollTo(0,0)}
-function render(){side();(PAGES[cur]||(()=>mod(SS(cur))))()}
-const tb=(h,r,f='')=>`<div class="tbl"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.join('')||`<tr><td colspan="${h.length}" style="color:var(--mute)">Belum ada data</td></tr>`}${f}</tbody></table></div>`;
-const pc=v=>v==null?'–':`<b style="color:${v>=90?'var(--s-mat)':v<50?'var(--s-can)':'inherit'}">${v}%</b>`;
-const yrsAll=()=>{const s=new Set([...rows('groups'),...rows('push'),...rows('release')].map(g=>n(g.tahun)).filter(Boolean));s.add(new Date().getFullYear());return[...s].sort()};
-const ymsel=(Y,M,id,withYear=true)=>`<select id="${id}y" style="width:auto">${yrsAll().map(y=>`<option ${y==Y?'selected':''}>${y}</option>`).join('')}</select>${M==null?'':`<select id="${id}m" style="width:auto">${BL.map((b,i)=>`<option value="${i}" ${i==M?'selected':''}>${b}</option>`).join('')}</select>`}`;
-const inMonth=(Y,M)=>g=>n(g.tahun)==Y&&g.bulan==BL[M];
-function bindEd(root=$('main')){root.querySelectorAll('[data-ed]').forEach(a=>a.onclick=e=>{if(e.target.closest('[data-done]'))return;const[c,id]=a.dataset.ed.split('|');form(SS(c),rows(c).find(r=>r.id==id))})}
+### 2. Firebase
+1. <https://console.firebase.google.com> → **Add project**.
+2. **Build → Authentication → Get started** → aktifkan provider **Google** saja (Email/Password tidak dipakai, biarkan nonaktif).
+3. **Build → Firestore Database → Create database** → pilih *Production mode*, lokasi `asia-southeast2 (Jakarta)`.
+4. **Project settings → General → Your apps → Web (`</>`)** → daftarkan app → salin objek `firebaseConfig` ke `public/js/config.js`, lalu commit & push. (Config ini bukan rahasia; keamanan ada di rules.)
+5. **Deploy rules** — pilih salah satu:
+   - Console: Firestore → tab **Rules** → tempel isi `firestore.rules` → **Publish**.
+   - CLI: `npm i -g firebase-tools && firebase login && firebase use --add && firebase deploy --only firestore:rules`
+6. Cek rules di tab Rules → **Rules Playground** (lihat bagian *Uji rules* di bawah).
 
-// ================= GENERIK: LIST + FORM =================
-function fmt(v,f){if(f.type=='check')return v?'✅':'⬜';if(v===undefined||v===null||v==='')return'–';
- if(f.type=='img')return`<img src="${v}" style="height:44px;border-radius:4px">`;if(f.type=='file')return`<a href="${v}" download>📎 Buka</a>`;
- if(f.type=='status')return badge(v);if(f.type=='group')return esc(glab(gById(v)));if(f.type=='date')return fdate(v);
- if(f.type=='number'&&/harga|margin|nominal/i.test(f.k))return rp(v);return esc(v)}
-function mod(s){const K=s.col||s.id,cols=s.fields.filter(f=>f.list),all=rows(K).filter(r=>!s.fix||Object.keys(s.fix).every(k=>(r[k]??(s.dflt&&s.dflt[k]))==s.fix[k])),
- R=all.filter(r=>!q||cols.some(c=>String(c.type=='group'?glab(gById(r[c.k])):r[c.k]??'').toLowerCase().includes(q.toLowerCase())));
- $('main').innerHTML=`<header><div><h2>${s.title}</h2><small>Template dari sheet: ${s.sheet} · ${all.length} data</small></div><button class="pri" id="add">+ Input baru</button></header><input class="search" id="q" placeholder="Cari…" value="${esc(q)}">`+
- tb([...cols.map(c=>c.l),''],R.slice(0,300).map(r=>`<tr>${cols.map(c=>`<td>${fmt(r[c.k],c)}</td>`).join('')}<td class="act">${K=='product'?`<a data-qt="${r.id}">Quotation</a>`:''}<a data-e="${r.id}">Ubah</a><a data-d="${r.id}" style="color:var(--s-can)">Hapus</a></td></tr>`))+(R.length>300?`<p>Menampilkan 300 dari ${R.length}. Pakai pencarian untuk mempersempit.</p>`:'');
- $('add').onclick=()=>form(s,{...(s.fix||{})});
- $('q').oninput=e=>{q=e.target.value;mod(s);const i=$('q');i.focus();i.setSelectionRange(q.length,q.length)};
- $('main').querySelectorAll('[data-e]').forEach(a=>a.onclick=()=>form(s,rows(K).find(r=>r.id==a.dataset.e)));
- $('main').querySelectorAll('[data-qt]').forEach(a=>a.onclick=()=>quot(s,rows(K).find(r=>r.id==a.dataset.qt)));
- $('main').querySelectorAll('[data-d]').forEach(a=>a.onclick=()=>confirmBox('Hapus data ini?','Hapus',()=>{DB[K]=rows(K).filter(r=>r.id!=a.dataset.d);save();render()}))}
-function confirmBox(msg,yes,fn){$('modal').innerHTML=`<div class="modal"><div class="box" style="max-width:420px"><h3>${esc(msg)}</h3><div class="btns"><button id="no">Batal</button><button class="pri" id="ya">${yes}</button></div></div></div>`;$('no').onclick=()=>$('modal').innerHTML='';$('ya').onclick=()=>{$('modal').innerHTML='';fn()}}
-const optList=(L,v)=>{const a=[...L.map(String)];if(v!==''&&v!=null&&!a.includes(String(v)))a.unshift(String(v));return a};
-function gOptions(v){return[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan))).map(g=>`<option value="${g.id}" ${g.id==v?'selected':''}>${esc(g.tahun||'')} · ${esc((g.bulan||'').slice(0,3))} · ${esc(glab(g))}${g.status=='Cancel'?' (Cancel)':''}</option>`).join('')}
-function inp(f,v){v=v??'';const nm=`name="${f.k}"`;
- if(f.type=='select')return`<select ${nm}><option></option>${optList(f.opt,v).map(o=>`<option ${String(o)==String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
- if(f.type=='status')return`<select ${nm}><option></option>${optList(ST,v).map(o=>`<option ${o==v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
- if(f.type=='combo')return`<select ${nm} data-combo="${f.m}"><option></option>${optList(DB.master[f.m]||[],v).map(o=>`<option ${o==v?'selected':''}>${esc(o)}</option>`).join('')}<option value="__new">＋ Tambah baru…</option></select><input name="${f.k}__new" placeholder="Ketik ${f.l.toLowerCase()} baru" style="display:none">`;
- if(f.type=='group')return`<select ${nm} ${f.req?'required':''}><option value="">— pilih grup —</option>${gOptions(v)}</select>`;
- if(f.type=='textarea')return`<textarea rows="3" ${nm}>${esc(v)}</textarea>`;
- if(f.type=='check')return`<input type="checkbox" ${nm} ${v?'checked':''}>`;
- if(f.type=='img'||f.type=='file')return`${v?(f.type=='img'?`<img src="${v}" style="max-height:90px;align-self:flex-start">`:'📎 '+esc(f._n||'file tersimpan')):''}<input type="file" ${nm} ${f.type=='img'?'accept="image/*"':'accept="application/pdf,image/*"'}><span style="font-size:.75rem;color:var(--mute)">${f.type=='img'?'Gambar otomatis dikecilkan':'Maks ±650 KB'}</span>`;
- if(f.type=='date')return dtIn(nm,v,0,f.req);
- if(f.type=='flights')return flBox(f,v);
- return`<input ${nm} type="${f.type||'text'}" value="${esc(v)}" ${f.req?'required':''}>`}
-function shrink(file){return new Promise(res=>{const R=new FileReader();R.onload=()=>{if(!file.type.startsWith('image/'))return res(R.result);const im=new Image();im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=()=>res(R.result);im.src=R.result};R.readAsDataURL(file)})}
-function form(s,init,after){init=init||{};const K=s.col||s.id;
- $('modal').innerHTML=`<div class="modal"><form id="f"><h3>${init.id?'Ubah':'Input'} ${s.title}</h3><div class="grid">${s.fields.map(f=>(f.sec?`<div class="sech">${f.sec}</div>`:'')+(f.type=='flights'?`<div class="wide fld">${f.l}${inp({...f,_old:init.flight},init[f.k])}</div>`:`<label class="${f.type=='textarea'||f.type=='img'?'wide':''}">${f.l}${f.req?' *':''}${inp(f.type=='file'?{...f,_n:init[f.k+'_n']}:f,init[f.k])}</label>`)).join('')}</div><div class="btns"><button type="button" id="x">Batal</button><button class="pri">Simpan</button></div></form></div>`;
- $('f').querySelectorAll('[data-combo]').forEach(el=>el.onchange=()=>{const t=el.nextElementSibling;t.style.display=el.value=='__new'?'':'none';if(el.value=='__new')t.focus()});
- bindDates($('f'));bindFlights($('f'));
- $('x').onclick=()=>$('modal').innerHTML='';
- $('f').onsubmit=async e=>{e.preventDefault();const E=e.target.elements,d={...init};
-  for(const f of s.fields){const el=E[f.k];
-   if(f.type=='img'||f.type=='file'){const fl=el.files[0];if(fl){if(f.type=='file'&&fl.size>6.5e5){toast('File terlalu besar (maks ±650 KB)',1);continue}const du=await shrink(fl);if(du.length>9e5){toast('File terlalu besar (maks ±650 KB)',1);continue}d[f.k]=du;d[f.k+'_n']=fl.name}}
-   else if(f.type=='check'){if(el.checked||init[f.k]!==undefined)d[f.k]=el.checked}
-   else if(f.type=='flights'){let a=[];try{a=JSON.parse(el.value||'[]')}catch(e){}if(!a.length&&init[f.k]===undefined)continue;d[f.k]=a}
-   else if(f.type=='combo'){let v=el.value;if(v=='__new'){v=up(E[f.k+'__new'].value);addMaster(f.m,v)}if(v===''&&init[f.k]===undefined)continue;d[f.k]=v}
-   else{if(el.value===''&&init[f.k]===undefined)continue;d[f.k]=f.type=='number'&&el.value!==''?Number(el.value):el.value}}
-  if(K=='groups'&&!d.tglBerangkat){const t=parseStart(d.periode);if(t)d.tglBerangkat=t}
-  if(d.id)DB[K]=rows(K).map(r=>r.id==d.id?d:r);else addRow(K,d);
-  if(save()){$('modal').innerHTML='';toast('Tersimpan ✓')}after?after():render()}}
+### 3. Vercel
+1. <https://vercel.com/new> → import repo GitHub.
+2. **Framework Preset: Other**. Build Command & Install Command dikosongkan. **Output Directory: `public`** (sudah diatur di `vercel.json`). → **Deploy**.
+3. Salin domain hasil deploy (mis. `xxx.vercel.app`) lalu tambahkan di Firebase: **Authentication → Settings → Authorized domains → Add domain**. Tanpa ini tombol "Masuk dengan Google" akan error `unauthorized-domain`.
 
-// ================= QUOTATION =================
-const KURS_DEF={USD:16500,SAR:4400,JPY:110,SGD:12500,GBP:21500,EUR:19000};
-const qp=(Q,j)=>+((Q.paxs&&Q.paxs[j]!=null)?Q.paxs[j]:Q.pax)||0;
-const QDEF=p=>({status:'Draft',pax:parseInt(p.totalSeat)||20,hari:7,kurs:{IDR:1,USD:16500},kursOn:['USD'],paxs:[parseInt(p.totalSeat)||20],cols:[''],sell:[0],sec:[
-{n:'Tiket',g:0,it:[['Tiket pesawat','IDR']]},{n:'Land Tour',g:0,it:[['Land tour (LA)','USD'],['Visa','IDR'],['Tipping','IDR'],['City tour / transit','IDR']]},
-{n:'Variable Cost TL (total grup, dibagi pax)',g:1,it:[['Tiket TL','IDR'],['Fee TL (Rp1jt × hari)','IDR'],['Banner','IDR'],['Asuransi TL','IDR'],['Misc TL','IDR'],['LA & visa FOC','IDR']]},
-{n:'Perlengkapan / Other',g:0,it:[['Totebag','IDR'],['Kain ihram / kerudung','IDR'],['Buku doa','IDR'],['Sajadah','IDR'],['Airport handling','IDR'],['Asuransi','IDR']]},
-{n:'Marketing Cost',g:0,it:[['Agent comm / reseller','IDR'],['Digital marketing','IDR']]}].map(s=>({...s,it:s.it.map(([l,c])=>({l,c,v:[0]}))}))});
-function qcalc(Q){const k=Q.cols.length,sub=Q.sec.map(s=>Array.from({length:k},(_,j)=>s.it.reduce((a,i)=>a+(+i.v[j]||0)*(Q.kurs[i.c]||0),0)/(s.g?Math.max(qp(Q,j),1):1)));return{sub,nett:Array.from({length:k},(_,j)=>sub.reduce((a,x)=>a+x[j],0))}}
-function quot(s,p,ko){p.qt=p.qt||QDEF(p);{const q=p.qt;q.kurs=q.kurs||{};q.kurs.IDR=1;if(!Array.isArray(q.kursOn))q.kursOn=[...new Set(q.sec.flatMap(x=>x.it.map(i=>i.c)))].filter(c=>c!='IDR');q.kursOn.forEach(c=>{if(q.kurs[c]==null)q.kurs[c]=KURS_DEF[c]||0});if(!Array.isArray(q.paxs))q.paxs=[];q.cols.forEach((_,j)=>{if(q.paxs[j]==null)q.paxs[j]=q.pax})}const Q=p.qt,k=Q.cols.length,num=(key,v)=>`<input type="number" data-p="${key}" value="${v}">`,C=f=>Q.cols.map((_,j)=>f(j)).join('');
- const used=x=>Q.sec.some(z=>z.it.some(i=>i.c==x)),rest=Object.keys(KURS_DEF).filter(c=>!Q.kursOn.includes(c)),
-  kadd=!rest.length?'':ko?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><small>Pilih mata uang:</small>${rest.map(c=>`<button type="button" class="sm" data-ka="${c}">${c}</button>`).join('')}<a id="kcx">Batal</a></div>`:`<button type="button" id="kadd">+ Tambah kurs</button>`,
-  LOS=DB.master.landOperator||[],loSel=j=>{const v=Q.cols[j]||'',cur=/^Opsi \d+$/.test(v)?'':v,list=cur&&!LOS.includes(cur)?[...LOS,cur]:LOS;return`<select data-p="cols.${j}" style="min-width:170px"><option value="" ${cur?'':'selected'}>Pilih Land Operator</option>${list.map(o=>`<option ${o==cur?'selected':''}>${esc(o)}</option>`).join('')}</select>`};
- let h=`<header><div><a id="bk">← Kembali</a><h2>Quotation: ${esc(p.produk)}</h2><small>${esc([p.tipe,p.tipe=='Series'?(p.kategori||'Leisure'):''].filter(Boolean).join(' · '))} · ${fdate(p.tanggal)}</small></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select data-p="status" style="width:auto">${['Draft','Diajukan','Go Ahead','Closed'].map(o=>`<option ${o==Q.status?'selected':''}>${o}</option>`).join('')}</select><button id="ac">+ Kolom pembanding</button>${Q.status=='Go Ahead'?'<button class="pri" id="mkgrp">Jadikan grup →</button>':''}</div></header>`;
- h+=`<div class="note">Kolom pembanding = Land Operator lain. Total pax diisi per kolom di baris pertama tabel. Semua angka diinput per pax, kecuali bagian TL yang diinput total lalu dibagi pax.</div><div class="grid" style="margin-bottom:14px;align-items:end"><label>Jumlah hari${num('hari',Q.hari)}</label>${Q.kursOn.map(x=>`<label><span>Kurs ${x}${used(x)?'':` &nbsp;<a data-kx="${x}" style="font-weight:600">hapus</a>`}</span>${num('kurs.'+x,Q.kurs[x])}</label>`).join('')}${kadd}</div>`;
- h+=`<div class="tbl"><table><thead><tr><th>Komponen</th><th>Mata uang</th>${C(j=>`<th>${loSel(j)}</th>`)}</tr></thead><tbody><tr><td colspan="2"><b>Total pax</b></td>${C(j=>`<td>${num('paxs.'+j,Q.paxs[j])}</td>`)}</tr>`;
- Q.sec.forEach((sc,a)=>{h+=`<tr><td colspan="${k+2}" style="background:var(--soft);font-weight:800;color:var(--ink)">${sc.n} &nbsp;<a data-ai="${a}">+ item</a></td></tr>`;
-  sc.it.forEach((it,b)=>h+=`<tr><td><input data-p="sec.${a}.it.${b}.l" value="${esc(it.l)}"></td><td><select data-c="${a}.${b}">${['IDR',...Q.kursOn].map(x=>`<option ${x==it.c?'selected':''}>${x}</option>`).join('')}</select></td>${C(j=>`<td>${num(`sec.${a}.it.${b}.v.${j}`,it.v[j]||0)}</td>`)}</tr>`);
-  h+=`<tr><td colspan="2" style="color:var(--mute)">Subtotal per pax (IDR)</td>${C(j=>`<td id="s${a}_${j}"></td>`)}</tr>`});
- h+=`<tr class="tot"><td colspan="2">NETT / pax</td>${C(j=>`<td id="n${j}"></td>`)}</tr><tr><td colspan="2"><b>Selling price / pax</b></td>${C(j=>`<td>${num('sell.'+j,Q.sell[j]||0)}</td>`)}</tr><tr class="tot"><td colspan="2">Profit / pax</td>${C(j=>`<td id="p${j}"></td>`)}</tr><tr><td colspan="2">Profit % (dari nett)</td>${C(j=>`<td id="r${j}"></td>`)}</tr><tr class="tot"><td colspan="2">Total profit grup</td>${C(j=>`<td id="t${j}"></td>`)}</tr></tbody></table></div>`;
- $('main').innerHTML=h;
- const upd=()=>{const{sub,nett}=qcalc(Q);Q.cols.forEach((_,j)=>{sub.forEach((x,a)=>$(`s${a}_${j}`).textContent=rp(x[j]));const pr=(+Q.sell[j]||0)-nett[j];$('n'+j).textContent=rp(nett[j]);$('p'+j).textContent=rp(pr);$('p'+j).style.color=pr<0?'var(--s-can)':'';$('r'+j).textContent=nett[j]?(pr/nett[j]*100).toFixed(2)+'%':'–';$('t'+j).textContent=rp(pr*qp(Q,j))});save()};
- const setp=(key,v)=>{const ks=key.split('.');let o=Q;ks.slice(0,-1).forEach(x=>o=o[x]);o[ks.at(-1)]=v};
- $('main').querySelectorAll('[data-p]').forEach(el=>el.addEventListener(el.tagName=='SELECT'?'change':'input',()=>{setp(el.dataset.p,el.type=='number'?+el.value:el.value);if(el.dataset.p=='paxs.0')Q.pax=+el.value;el.dataset.p=='status'?(save(),quot(s,p)):upd()}));
- $('main').querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{const[a,b]=el.dataset.c.split('.');Q.sec[a].it[b].c=el.value;upd()});
- $('main').querySelectorAll('[data-ai]').forEach(el=>el.onclick=()=>{Q.sec[el.dataset.ai].it.push({l:'Item baru',c:'IDR',v:Q.cols.map(()=>0)});save();quot(s,p)});
- $('ac').onclick=()=>{Q.cols.push('');Q.paxs.push(Q.paxs[k-1]);Q.sell.push(Q.sell[k-1]||0);Q.sec.forEach(x=>x.it.forEach(i=>i.v.push(i.v[k-1]||0)));save();quot(s,p)};
- if($('kadd'))$('kadd').onclick=()=>quot(s,p,1);
- if($('kcx'))$('kcx').onclick=()=>quot(s,p);
- $('main').querySelectorAll('[data-ka]').forEach(el=>el.onclick=()=>{const c=el.dataset.ka;if(Q.kurs[c]==null)Q.kurs[c]=KURS_DEF[c];if(!Q.kursOn.includes(c))Q.kursOn.push(c);save();quot(s,p)});
- $('main').querySelectorAll('[data-kx]').forEach(el=>el.onclick=e=>{e.preventDefault();const c=el.dataset.kx;if(used(c)){toast('Kurs '+c+' masih dipakai di komponen',1);return}Q.kursOn=Q.kursOn.filter(x=>x!=c);save();quot(s,p)});
- $('bk').onclick=()=>render();
- if($('mkgrp'))$('mkgrp').onclick=()=>{const d=dOf(p.tanggal),dest=up(p.produk);addMaster('destinasi',dest);
-  addRow('groups',{tahun:d?d.getFullYear():new Date().getFullYear(),bulan:d?BL[d.getMonth()]:p.bulan,destinasi:dest,periode:d?fdate(p.tanggal):(p.tanggal||''),tglBerangkat:d?p.tanggal:'',airlines:p.airline||'',kategori:p.tipe=='Incentive'?'Incentive':p.kategori=='Umroh'?'Umroh':'Leisure',status:'Belum Materialized',blockingSeat:+Q.pax||0,actualSeat:0,landOperator:p.landOperator||'',remarks:'Dibuat dari quotation ('+(Q.cols[0]||'Opsi 1')+')'});
-  Q.status='Closed';save();toast('Grup dibuat di Monthly Report ✓');if(d){RY=d.getFullYear();RM=d.getMonth()}go('groups')};
- upd()}
+### 4. Pertama kali dipakai
+1. Buka website → **Masuk dengan Google** memakai `amandanurmalewang@gmail.com` (Super Admin).
+2. Menu **PENGATURAN → Impor / Ekspor Data** → unggah `data-awal.json` → **Impor** (sekali saja).
+3. **PENGATURAN → Kelola User** → tambahkan email tim (role Staff). Minta mereka membuka website, pilih **Daftar** dengan email yang sama (atau Google), dan klik link verifikasi di email.
+4. Pantau aktivitas di **PENGATURAN → Log Aktivitas**.
 
-// ================= PERLENGKAPAN & DOKUMEN =================
-function pdStat(g){const P=DB.master.perlengkapan,D=DB.master.dokumen,pk=DB.perl[g.id]||{},M=DB.manifest[g.id]||[];
- const pd=P.filter(x=>pk[x]).length,ppl=Math.max(M.length,n(g.actualSeat)),dd=M.reduce((a,m)=>a+D.filter(x=>m.dok?.[x]).length,0),dt=ppl*D.length;
- const done=pd+dd,tot=P.length+dt;return{pd,pt:P.length,dd,dt,st:done==0?'Belum':done>=tot?'Done':'Proses'}}
-const frac=(a,b)=>`<b>${a}</b>/${b}`;
-let gsel='',PY=0,PM=-1;
-function perlDok(){const now=new Date();if(!PY){PY=now.getFullYear();PM=now.getMonth()}
- const g=gsel&&gById(gsel);if(g)return pdDetail(g);
- const G=rows('groups').filter(inMonth(PY,PM)).filter(x=>x.status!='Cancel');
- $('main').innerHTML=`<header><div><h2>Perlengkapan & Dokumen</h2><small>Ceklis perlengkapan per grup + dokumen per peserta · status otomatis</small></div><div style="display:flex;gap:6px">${ymsel(PY,PM,'pd')}</div></header>
- <div class="note">Status: <b>Belum</b> = belum ada yang dicentang · <b>Proses</b> = sebagian · <b>Done</b> = semua perlengkapan & dokumen semua peserta lengkap. Daftar item bisa diubah di PENGATURAN → Master Data.</div>`+
- tb(['Destinasi','Berangkat','Pax','Perlengkapan','Dokumen peserta','Status',''],G.map(x=>{const p=pdStat(x);return`<tr><td><b>${esc(x.destinasi)}</b><br><small>${esc(x.periode)}</small></td><td>${fdate(x.tglBerangkat)}</td><td>${n(x.actualSeat)}</td><td>${frac(p.pd,p.pt)}</td><td>${frac(p.dd,p.dt)}</td><td>${pbadge(p.st)}</td><td><button class="sm pri" data-open="${x.id}">Buka ceklis</button></td></tr>`}));
- $('pdy').onchange=e=>{PY=+e.target.value;render()};$('pdm').onchange=e=>{PM=+e.target.value;render()};
- $('main').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{gsel=b.dataset.open;render()})}
-function pdDetail(g){const P=DB.master.perlengkapan,D=DB.master.dokumen,pk=DB.perl[g.id]=DB.perl[g.id]||{},M=DB.manifest[g.id]=DB.manifest[g.id]||[],p=pdStat(g);
- $('main').innerHTML=`<header><div><a id="bk">← Kembali ke daftar</a><h2>${esc(g.destinasi)} <small style="font-size:1rem">${esc(g.periode)}</small></h2><small>Pax ${n(g.actualSeat)} · Peserta di manifest ${M.length}</small></div><div>${pbadge(p.st)}</div></header>
- <h3>Perlengkapan grup <small>${p.pd}/${p.pt} siap</small></h3><div class="p"><div class="chk">${P.map(x=>`<label><input type="checkbox" data-pk="${esc(x)}" ${pk[x]?'checked':''}>${esc(x)}</label>`).join('')}</div></div>
- <h3>Dokumen per peserta <small>${p.dd}/${p.dt} lengkap</small></h3>`+(M.length?tb(['#','Nama',...D.map((x,i)=>`${esc(x)}<br><a data-all="${i}" style="font-size:.7rem;text-transform:none">centang semua</a>`)],M.map((m,i)=>`<tr><td>${i+1}</td><td><b>${esc(m.nama||'(tanpa nama)')}</b></td>${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${m.dok?.[x]?'checked':''}></td>`).join('')}</tr>`)):'')+
- (M.length<n(g.actualSeat)?`<div class="note">Manifest baru berisi ${M.length} dari ${n(g.actualSeat)} pax. <a id="tomf">Lengkapi di Manifest →</a></div>`:'');
- $('bk').onclick=()=>{gsel='';render()};if($('tomf'))$('tomf').onclick=()=>{cur='manifest';render()};
- $('main').querySelectorAll('[data-pk]').forEach(c=>c.onchange=()=>{pk[c.dataset.pk]=c.checked;save();render()});
- $('main').querySelectorAll('[data-dk]').forEach(c=>c.onchange=()=>{const[i,x]=c.dataset.dk.split('|');const m=M[i];m.dok=m.dok||{};m.dok[x]=c.checked;save();render()});
- $('main').querySelectorAll('[data-all]').forEach(a=>a.onclick=()=>{const x=D[a.dataset.all],on=!M.every(m=>m.dok?.[x]);M.forEach(m=>{m.dok=m.dok||{};m.dok[x]=on});save();render()})}
+## Hak akses
 
-// ================= MANIFEST =================
-const MF=[['nama','Nama (sesuai paspor)'],['gender','L/P'],['dob','Tgl lahir'],['paspor','No paspor'],['exp','Exp paspor'],['kamar','Kamar'],['ket','Keterangan']];
-function gpick(t,sub,body){const G=[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan)));
- $('main').innerHTML=`<header><div><h2>${t}</h2><small>${sub}</small></div></header><select id="gs" style="max-width:640px;margin-bottom:14px"><option value="">— pilih grup —</option>${gOptions(gsel)}</select><div id="gb"></div>`;
- $('gs').onchange=e=>{gsel=e.target.value;render()};const g=gById(gsel);if(g)body(g,$('gb'))}
-function manifest(){gpick('Manifest per Grup','Data peserta per grup + ceklis dokumen',(g,el)=>{const M=DB.manifest[g.id]=DB.manifest[g.id]||[],D=DB.master.dokumen;
- el.innerHTML=`<div class="note">${esc(glab(g))} · Seat ${n(g.actualSeat)}/${n(g.blockingSeat)} · Peserta di manifest: <b>${M.length}</b> · Status dokumen: ${pbadge(pdStat(g).st)}</div>`+
- tb(['#',...MF.map(x=>x[1]),...D,''],M.map((p,i)=>`<tr><td>${i+1}</td>${MF.map(([k])=>`<td>${k=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:`${k=='dob'||k=='exp'?dtIn(`data-i="${i}" data-k="${k}"`,p[k],0):`<input data-i="${i}" data-k="${k}" value="${esc(p[k])}">`}`}</td>`).join('')}${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${p.dok?.[x]?'checked':''}></td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`))+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
- bindDates(el);
- el.querySelectorAll('[data-k]').forEach(x=>x.addEventListener(x.tagName=='SELECT'?'change':'input',()=>{M[x.dataset.i][x.dataset.k]=x.value;save()}));
- el.querySelectorAll('[data-dk]').forEach(c=>c.onchange=()=>{const[i,x]=c.dataset.dk.split('|');M[i].dok=M[i].dok||{};M[i].dok[x]=c.checked;save()});
- el.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>confirmBox('Hapus peserta ini?','Hapus',()=>{M.splice(x.dataset.x,1);save();render()}));$('ap').onclick=()=>{M.push({});save();render()}})}
+| | Super Admin | Staff |
+|---|---|---|
+| Lihat & ubah semua data operasional | ✅ | ✅ |
+| Kelola User, Log Aktivitas, Impor/Ekspor | ✅ | ❌ |
+| Mengubah / menghapus log | ❌ | ❌ |
 
-// ================= DASHBOARD =================
-function tlItems(){const out=[];
- rows('groups').forEach(g=>{if(g.status=='Cancel')return;TLF.forEach(([k,l])=>{if(g[k])out.push({col:'groups',id:g.id,k,jenis:l,tgl:g[k],dest:g.destinasi,per:g.periode,status:g.status,src:'Grup'})})});
- rows('push').forEach(p=>{if(p.status=='Cancel')return;[['tlOp','Timelimit OP'],['tlDoc','Timelimit Dokumen']].forEach(([k,l])=>{if(p[k])out.push({col:'push',id:p.id,k,jenis:l,tgl:p[k],dest:p.destinasi,per:p.tanggal,status:p.status,src:'Push Selling'})})});
- out.forEach(x=>{x.d=diff(x.tgl);x.key=x.col+'|'+x.id+'|'+x.k;x.ok=!!DB.tldone[x.key]});return out.filter(x=>x.d!==null).sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0)}
-const hlab=d=>d<0?`<span class="hb" style="background:var(--s-can);color:#fff">Lewat ${-d} hr</span>`:d==0?`<span class="hb" style="background:var(--s-can);color:#fff">HARI INI</span>`:`<span class="hb" style="background:${d<=3?'var(--s-bel)':'var(--soft)'};color:#111">H-${d}</span>`;
-const tlRow=x=>`<tr data-ed="${x.col}|${x.id}" style="cursor:pointer;${x.ok?'opacity:.5':''}"><td>${x.ok?'<span class="hb" style="background:var(--s-mat);color:#fff">Selesai</span>':hlab(x.d)}</td><td><b>${fdate(x.tgl)}</b></td><td><b>${esc(x.jenis)}</b></td><td><b>${esc(x.dest)}</b><br><small>${esc(x.per)}</small></td><td>${x.src}</td><td>${badge(x.status)}</td><td><button class="sm ${x.ok?'':'pri'}" data-done="${x.key}">${x.ok?'Batal selesai':'✓ Selesai'}</button></td></tr>`;
-let DY=0,DM=-1;
-function dash(){const now=new Date();DY=now.getFullYear();DM=now.getMonth();
- const Y=rows('groups').filter(g=>n(g.tahun)==DY),G=rows('groups').filter(inMonth(DY,DM)),act=G.filter(g=>g.status!='Cancel');
- const T=tlItems(),U=T.filter(x=>!x.ok&&x.d<=3&&x.d>=-14),TM=T.filter(x=>{const d=dOf(x.tgl);return d.getFullYear()==DY&&d.getMonth()==DM});
- const tile=(lab,cnt,sub,col)=>`<div style="border-top-color:${col}"><small>${lab}</small><b>${cnt}</b><i>${sub}</i></div>`;
- const paxY=Y.filter(g=>g.status!='Cancel').reduce((a,g)=>a+n(g.actualSeat),0),blY=Y.filter(g=>g.status!='Cancel').reduce((a,g)=>a+n(g.blockingSeat),0);
- const bl=act.reduce((a,g)=>a+n(g.blockingSeat),0),ac=act.reduce((a,g)=>a+n(g.actualSeat),0);
- const V=act.filter(g=>g.visa||n(g.visaCollect)+n(g.visaProcess)+n(g.visaReject)+n(g.visaApproved));
- let h=`<header><div><h2>Dashboard Operation</h2><small>Bulan berjalan: ${BL[DM]} ${DY} · bulan lain dilihat di REPORT → Monthly Report</small></div></header>`;
- h+=`<h3>Report keseluruhan ${DY}</h3><div class="kpi one">${ST.map(s=>{const a=Y.filter(g=>g.status==s);return tile(s,a.length,a.reduce((x,g)=>x+n(g.actualSeat),0)+' pax',`var(--s-${STV[s]})`)}).join('')}${tile('Total grup',Y.length,paxY+' pax jalan','var(--ink)')}${tile('Load factor',pct(paxY,blY)==null?'–':pct(paxY,blY)+'%',paxY+' / '+blY+' seat','var(--acc)')}</div>`;
- h+=`<div class="urg"><h3>⚠️ URGENT — timelimit 3 hari ke depan <small>termasuk yang sudah lewat & belum ditandai selesai · klik baris untuk buka data</small></h3>${U.length?tb(['H-','Tanggal','Timelimit','Grup','Sumber','Status',''],U.map(tlRow)):'<p style="font-weight:700;color:var(--s-mat)">✓ Tidak ada timelimit mendesak.</p>'}</div>`;
- h+=`<h3>Timelimit ${BL[DM]} ${DY} <small>${TM.length} timelimit · ${TM.filter(x=>x.ok).length} selesai</small></h3>`+tb(['H-','Tanggal','Timelimit','Grup','Sumber','Status',''],TM.map(tlRow));
- h+=`<h3>Total seat ${BL[DM]} ${DY}</h3><div class="kpi">${tile('Grup jalan',act.length,G.length-act.length+' cancel','var(--acc)')}${tile('Blocking seat',bl,'','var(--ink)')}${tile('Actual seat',ac,'','var(--s-mat)')}${tile('Sisa seat',Math.max(0,bl-ac),'','var(--s-bel)')}${tile('Terisi',pct(ac,bl)==null?'–':pct(ac,bl)+'%','','var(--amb)')}</div>`+
- tb(['Grup','Status','Airlines','Block','Actual','Sisa','Terisi','Perl. & Dok'],act.map(g=>`<tr data-ed="groups|${g.id}" style="cursor:pointer"><td><b>${esc(g.destinasi)}</b><br><small>${esc(g.periode)}</small></td><td>${badge(g.status)}</td><td>${esc(g.airlines)}</td><td>${n(g.blockingSeat)}</td><td><b>${n(g.actualSeat)}</b></td><td>${Math.max(0,n(g.blockingSeat)-n(g.actualSeat))}</td><td>${pc(pct(n(g.actualSeat),n(g.blockingSeat)))}</td><td>${pbadge(pdStat(g).st)}</td></tr>`),act.length?`<tr class="tot"><td colspan="3">TOTAL</td><td>${bl}</td><td>${ac}</td><td>${Math.max(0,bl-ac)}</td><td>${pc(pct(ac,bl))}</td><td></td></tr>`:'');
- h+=`<h3>Detail visa ${BL[DM]} ${DY}</h3>`+tb(['Grup','Jenis visa','Collect','Process','Reject','Approved','Paspor WHI','Paspor peserta','Dokumen peserta'],V.map(g=>{const p=pdStat(g);return`<tr data-ed="groups|${g.id}" style="cursor:pointer"><td><b>${esc(g.destinasi)}</b><br><small>${esc(g.periode)}</small></td><td><b>${esc(g.visa||'–')}</b></td><td>${n(g.visaCollect)}</td><td>${n(g.visaProcess)}</td><td style="${n(g.visaReject)?'color:var(--s-can);font-weight:800':''}">${n(g.visaReject)}</td><td><b>${n(g.visaApproved)}</b>/${n(g.actualSeat)}</td><td>${n(g.pasporWHI)}</td><td>${n(g.pasporPeserta)}</td><td>${frac(p.dd,p.dt)}</td></tr>`}));
- $('main').innerHTML=h;
- 
- $('main').querySelectorAll('[data-done]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.done;if(DB.tldone[k])delete DB.tldone[k];else DB.tldone[k]=true;save();render()});
- bindEd()}
+Super Admin utama ditentukan di **dua tempat** yang harus sama: `public/js/config.js` (`SUPER_EMAIL`) dan fungsi `isRoot()` di `firestore.rules`. Super Admin tambahan bisa dibuat dari menu Kelola User (role *Super Admin*).
 
-// ================= MONTHLY REPORT =================
-let RY=0,RM=-1;
-const paxDest=g=>{const o={};g.filter(x=>x.status!='Cancel').forEach(x=>{const d=x.destinasi||'(kosong)';o[d]=o[d]||{pax:0,grp:0,blk:0};o[d].pax+=n(x.actualSeat);o[d].blk+=n(x.blockingSeat);o[d].grp++});return o};
-function destTable(o){const E=Object.entries(o).sort((a,b)=>b[1].pax-a[1].pax),mx=Math.max(1,...E.map(x=>x[1].pax)),T=E.reduce((a,x)=>a+x[1].pax,0),TG=E.reduce((a,x)=>a+x[1].grp,0),TB=E.reduce((a,x)=>a+x[1].blk,0);
- return tb(['Destinasi','Grup','Pax','Seat','Terisi',''],E.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td>${v.grp}</td><td><b>${v.pax}</b></td><td>${v.blk}</td><td>${pc(pct(v.pax,v.blk))}</td><td style="width:35%"><div class="bar"><div style="width:${v.pax/mx*100}%"></div></div></td></tr>`),E.length?`<tr class="tot"><td>TOTAL</td><td>${TG}</td><td>${T}</td><td>${TB}</td><td>${pc(pct(T,TB))}</td><td></td></tr>`:'')}
-function yearChart(series,cols){// series: [[nama,[12 angka]],...]
- const W=820,H=290,pl=44,pb=34,pt=26,cw=(W-pl-10)/12,tot=BL.map((_,i)=>series.reduce((a,s)=>a+s[1][i],0)),mx=Math.max(10,...tot),nice=Math.ceil(mx/(mx>200?100:mx>50?20:10))*(mx>200?100:mx>50?20:10),y=v=>H-pb-(v/nice)*(H-pb-pt);
- let g='';for(let i=0;i<=4;i++){const v=nice*i/4;g+=`<line x1="${pl}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)" font-weight="700">${v}</text>`}
- BL.forEach((b,i)=>{let acc=0;const x=pl+i*cw+cw*.18,w=cw*.64;series.forEach((s,k)=>{const v=s[1][i];if(v){g+=`<rect x="${x}" y="${y(acc+v)}" width="${w}" height="${y(acc)-y(acc+v)}" fill="${cols[k]}"><title>${s[0]} ${b}: ${v} pax</title></rect>`;acc+=v}});
-  if(tot[i])g+=`<text x="${x+w/2}" y="${y(tot[i])-6}" text-anchor="middle" font-size="12" font-weight="800" fill="var(--ink)">${tot[i]}</text>`;g+=`<text x="${x+w/2}" y="${H-pb+18}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink2)">${b.slice(0,3)}</text>`});
- return`<div class="p"><div class="legend">${series.map((s,k)=>`<span style="--c:${cols[k]}">${s[0]}</span>`).join('')}</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Grafik pax per bulan">${g}</svg></div>`}
-function monthRep(){const G=rows('groups'),now=new Date();if(!RY){RY=now.getFullYear();RM=now.getMonth()}
- const ym=inMonth(RY,RM),e=v=>esc(v??''),ed=(c,id)=>`<a data-ed="${c}|${id}">Ubah</a>`;
- let h=`<header><div><h2>Monthly Report</h2><small>Format mengikuti sheet NEW OPERATION – REPORT</small></div><div style="display:flex;gap:6px;flex-wrap:wrap">${ymsel(RY,null,'r')}${RM<12?'<button class="pri" data-new="groups">+ Grup</button><button data-new="push">+ Push Selling</button><button data-new="release">+ Produk Release</button>':''}</div></header><div class="tabs">${[...BL.map(b=>b.slice(0,3)),'Rekap Tahun'].map((b,i)=>`<button data-rm="${i}" class="${i==RM?'pri':''}">${b}</button>`).join('')}</div>`;
- if(RM<12){const g=G.filter(ym),a=g.filter(x=>x.status!='Cancel'),bl=a.reduce((s,x)=>s+n(x.blockingSeat),0),ac=a.reduce((s,x)=>s+n(x.actualSeat),0),M=BL[RM].toUpperCase();
-  h+=`<div class="kpi">${[['Total grup',g.length],['Blocking seat',bl],['Actual seat',ac],['Terisi',pc(pct(ac,bl))],['Cancel',g.length-a.length]].map(k=>`<div><small>${k[0]}</small><b>${k[1]}</b></div>`).join('')}</div>`;
-  h+=`<h3>REPORT ${M} — total pax per destinasi</h3>`+destTable(paxDest(g));
-  h+=`<h3>GROUP ${M} — detail</h3>`+tb(['No','Destinasi','Tanggal','Airlines','Kategori','Status','Block','Actual','Terisi','Tour Leader','Perl. & Dok','Catatan',''],g.map((x,i)=>`<tr style="${x.status=='Cancel'?'opacity:.55':''}"><td>${i+1}</td><td><b>${e(x.destinasi)}</b></td><td>${e(x.periode)}</td><td>${e(x.airlines)}</td><td>${e(x.kategori)}</td><td>${badge(x.status)}</td><td>${n(x.blockingSeat)}</td><td><b>${n(x.actualSeat)}</b></td><td>${pc(pct(n(x.actualSeat),n(x.blockingSeat)))}</td><td>${e(x.tourLeader)}</td><td>${x.status=='Cancel'?'–':pbadge(pdStat(x).st)}</td><td style="font-size:.85rem">${e(x.remarks)}</td><td>${ed('groups',x.id)}</td></tr>`),`<tr class="tot"><td colspan="6">TOTAL (tanpa cancel)</td><td>${bl}</td><td>${ac}</td><td>${pc(pct(ac,bl))}</td><td colspan="4"></td></tr>`);
-  h+=`<h3>PUSH SELLING</h3>`+tb(['Destinasi','Tanggal','Airline','Status','Block','Actual','Terisi','Timelimit OP','Timelimit Doc','Catatan',''],rows('push').filter(ym).map(x=>`<tr><td><b>${e(x.destinasi)}</b>${x.urgent?' <span class="bdg" style="background:var(--s-can);color:#fff">URGENT</span>':''}</td><td>${e(x.tanggal)}</td><td>${e(x.airline)}</td><td>${badge(x.status)}</td><td>${n(x.blockSeat)}</td><td>${n(x.actualSeat)}</td><td>${pc(pct(n(x.actualSeat),n(x.blockSeat)))}</td><td>${x.tlOp?fdate(x.tlOp):'–'}</td><td>${x.tlDoc?fdate(x.tlDoc):'–'}</td><td style="font-size:.85rem">${e(x.catatan)}</td><td>${ed('push',x.id)}</td></tr>`));
-  h+=`<h3>PRODUK RELEASE</h3>`+tb(['Status','Destinasi','Tanggal','CS','Kategori','Detail','Harga','Catatan',''],rows('release').filter(ym).map(x=>`<tr><td>${badge(x.status)}</td><td><b>${e(x.destinasi)}</b></td><td>${e(x.tanggal)}</td><td>${e(x.cs)}</td><td>${e(x.kategori)}</td><td>${e(x.detail)}</td><td>${n(x.harga)?rp(x.harga):e(x.harga)}</td><td>${e(x.catatan)}</td><td>${ed('release',x.id)}</td></tr>`))}
- else{const g=G.filter(x=>n(x.tahun)==RY&&x.status!='Cancel'),sm=f=>BL.map(b=>g.filter(x=>x.bulan==b&&f(x)).reduce((a,x)=>a+n(x.actualSeat),0)),L=sm(x=>x.kategori=='Leisure'),I=sm(x=>x.kategori=='Incentive'),O=sm(x=>x.kategori!='Leisure'&&x.kategori!='Incentive'),T=L.map((v,i)=>v+I[i]+O[i]),sum=a=>a.reduce((x,y)=>x+y,0);
-  const ser=[['Leisure',L],['Incentive',I]];if(sum(O))ser.push(['Lainnya (Umroh / Ticket Only / tanpa kategori)',O]);
-  h+=`<h3>GRAFIK PENJUALAN ${RY} (pax per bulan)</h3>`+yearChart(ser,['var(--acc)','var(--amb)','#8b919c']);
-  h+=`<h3>REKAP PENJUALAN ${RY} (pax)</h3>`+tb(['Tipe',...BL.map(b=>b.slice(0,3)),'Total'],ser.map(([nm,a])=>`<tr><td><b>${nm.split(' (')[0]}</b></td>${a.map(v=>`<td>${v}</td>`).join('')}<td><b>${sum(a)}</b></td></tr>`),`<tr class="tot"><td>TOTAL</td>${T.map(v=>`<td>${v}</td>`).join('')}<td>${sum(T)}</td></tr>`);
-  const D=[...new Set(g.map(x=>x.destinasi))].map(d=>[d,sm(x=>x.destinasi==d)]).sort((a,b)=>sum(b[1])-sum(a[1]));
-  h+=`<h3>REKAP PER NEGARA / DESTINASI</h3>`+tb(['Destinasi',...BL.map(b=>b.slice(0,3)),'Total'],D.map(([d,a])=>`<tr><td><b>${e(d)}</b></td>${a.map(v=>`<td style="${v?'':'color:var(--mute)'}">${v}</td>`).join('')}<td><b>${sum(a)}</b></td></tr>`))}
- $('main').innerHTML=h;
- $('ry').onchange=x=>{RY=+x.target.value;render()};$('main').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{RM=+b.dataset.rm;render()});
- $('main').querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>form(SS(b.dataset.new),{tahun:RY,bulan:BL[RM],...(b.dataset.new=='groups'?{status:'Belum Materialized'}:{status:'Belum Materialized'})}));bindEd()}
+## Uji rules (Rules Playground)
+Firestore → Rules → Rules Playground. Contoh yang harus **ditolak**: `get /groups/x` tanpa autentikasi; `get /groups/x` dengan email yang tidak ada di koleksi `allowed`; `list /logs` oleh Staff; `update /logs/x` oleh siapa pun. Yang harus **diizinkan**: `get /groups/x` oleh email di `allowed` dengan `active: true` dan `email_verified: true`.
 
-// ================= REPORT AFTER TRIP =================
-let RT='jalan',AY=0,AM=-1;
-function afterTrip(){const now=new Date();if(!AY){AY=now.getFullYear();AM=now.getMonth()}
- const tabs=`<div class="tabs"><button data-rt="jalan" class="${RT=='jalan'?'pri':''}">Report Grup Jalan (bulanan)</button><button data-rt="nilai" class="${RT=='nilai'?'pri':''}">Penilaian TL & LO</button></div>`;
- if(RT=='nilai'){mod(SS('review'));$('main').querySelector('h2').textContent='Report After Trip — Penilaian TL & LO';$('main').querySelector('header').insertAdjacentHTML('afterend',tabs)}
- else{const g=rows('groups').filter(inMonth(AY,AM)).filter(x=>x.status!='Cancel'),e=v=>esc(v??'');
-  $('main').innerHTML=`<header><div><h2>Report After Trip</h2><small>Report grup jalan per bulan + penilaian TL & LO</small></div><div style="display:flex;gap:6px">${ymsel(AY,AM,'j')}</div></header>${tabs}<h3>REPORT GROUP JALAN — ${BL[AM].toUpperCase()} ${AY}</h3>`+
-  tb(['Destinasi','Tour Leader','Handling','Land Operator','Video','Report Tour','Report LO & details',''],g.map(x=>`<tr><td><b>${e(x.destinasi)}</b><br><small>${e(x.periode)}</small></td><td>${e(x.tourLeader)}</td><td>${e(x.handling)}</td><td>${e(x.landOperator)}</td><td>${e(x.reportVideo)}</td><td>${e(x.reportTour)}</td><td style="font-size:.85rem;min-width:320px;white-space:pre-line">${x.loReport?'<b>LO:</b> '+e(x.loReport)+'\n':''}${e(x.details)}</td><td><a data-ed="groups|${x.id}">Isi/Ubah</a></td></tr>`));
-  $('jy').onchange=v=>{AY=+v.target.value;render()};$('jm').onchange=v=>{AM=+v.target.value;render()};bindEd()}
- $('main').querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{RT=b.dataset.rt;q='';render()})}
-
-// ================= OUTPUT =================
-const stars=v=>v?'★'.repeat(+v)+'☆'.repeat(5-v):'–';
-const card=(t,s,p,m)=>`<div class="p"><h3 style="margin:0 0 4px">${esc(t)}</h3><div style="color:var(--amb);font-size:1.3rem">${stars(s)}</div><p><b style="color:var(--s-mat)">＋ Plus:</b> ${esc(p||'-')}</p><p><b style="color:var(--s-can)">－ Minus:</b> ${esc(m||'-')}</p></div>`;
-const CK=[['cekOps','Operation'],['cekRizal','Rizal'],['cekYun','Ka Yun']];
-function outGroup(){gpick('Report per Grup','Hasil akhir grup: info, review TL & LO, penawaran & invoice',(g,el)=>{const rv=rows('review').filter(r=>r.grupId==g.id),fl=rows('files').filter(r=>r.grupId==g.id);
- el.innerHTML=`<div class="kpi">${[['Status',badge(g.status)],['Seat',n(g.actualSeat)+'/'+n(g.blockingSeat)],['Kategori',esc(g.kategori||'–')],['Airline',esc(g.airlines||'–')],['Visa',esc(g.visa||'–')],['Perl. & Dok',pbadge(pdStat(g).st)]].map(k=>`<div><small>${k[0]}</small><b style="font-size:1.1rem">${k[1]}</b></div>`).join('')}</div>`+
- (rv.length?rv.map(r=>`<div class="grid">${card('Tour Leader: '+(r.tourLeader||'-'),r.skorTL,r.plusTL,r.minusTL)}${card('Land Operator: '+(r.landOperator||'-'),r.skorLO,r.plusLO,r.minusLO)}</div><div class="note"><b>Hotel:</b> ${esc(r.hotel||'-')} · <b>Makan:</b> ${esc(r.makan||'-')} · <b>Bus:</b> ${esc(r.bus||'-')} · <b>Guide:</b> ${esc(r.guide||'-')}<br><b>Masukan:</b> ${esc(r.masukan||'-')}</div>`).join(''):'<div class="note">Belum ada penilaian TL & LO untuk grup ini. Isi di REPORT → Report After Trip → Penilaian TL & LO.</div>')+
- `<h3>Penawaran & invoice</h3>`+(fl.length?tb(['Jenis','LA','No.','Nominal',...CK.map(c=>'Cek '+c[1])],fl.map(f=>`<tr><td>${esc(f.jenis)}</td><td>${esc(f.landOperator)}</td><td>${esc(f.noInvoice)}</td><td>${rp(f.nominal)}</td>${CK.map(c=>`<td>${f[c[0]]?'✅':'⬜'}</td>`).join('')}</tr>`)):'<p>–</p>')})}
-function agg(t,k,sk,pk,mk){const m={};rows('review').forEach(r=>{const nm=r[k]||'(kosong)';(m[nm]=m[nm]||[]).push(r)});const li=(a,f)=>a.filter(r=>r[f]).map(r=>`<li>${esc(r[f])} <small style="color:var(--mute)">(${esc(glab(gById(r.grupId)))})</small></li>`).join('')||'<li>–</li>';
- $('main').innerHTML=`<header><div><h2>${t}</h2><small>Rekap otomatis dari semua penilaian di Report After Trip</small></div></header>`+(Object.entries(m).map(([nm,a])=>{const sc=a.filter(r=>+r[sk]),avg=sc.length?sc.reduce((s,r)=>s+ +r[sk],0)/sc.length:0;return`<div class="p"><header style="margin:0"><h3 style="margin:0">${esc(nm)}</h3><span style="color:var(--amb);font-weight:800">${stars(Math.round(avg))} ${avg?avg.toFixed(1):''} · ${a.length} grup</span></header><div class="grid"><div><b style="color:var(--s-mat)">＋ Plus</b><ul>${li(a,pk)}</ul></div><div><b style="color:var(--s-can)">－ Minus</b><ul>${li(a,mk)}</ul></div></div></div>`}).join('')||'<p>Belum ada data.</p>')}
-
-// ================= MASTER DATA =================
-let MT='destinasi';
-function usage(m,v){return MK[m][1].reduce((a,[c,k])=>a+rows(c).filter(r=>r[k]==v).length,0)}
-function renameMaster(m,from,to){to=m=='perlengkapan'||m=='dokumen'?String(to).trim():up(to);if(!to||to==from)return;const L=DB.master[m];
- MK[m][1].forEach(([c,k])=>rows(c).forEach(r=>{if(r[k]==from)r[k]=to}));
- if(m=='perlengkapan')Object.values(DB.perl).forEach(o=>{if(from in o){o[to]=o[to]||o[from];delete o[from]}});
- if(m=='dokumen')Object.values(DB.manifest).forEach(M=>M.forEach(p=>{if(p.dok&&from in p.dok){p.dok[to]=p.dok[to]||p.dok[from];delete p.dok[from]}}));
- DB.master[m]=[...new Set(L.map(x=>x==from?to:x))];if(m!='perlengkapan'&&m!='dokumen')DB.master[m].sort()}
-function master(){const L=DB.master[MT]||[],ord=MT=='perlengkapan'||MT=='dokumen';
- $('main').innerHTML=`<header><div><h2>Master Data</h2><small>Sumber pilihan dropdown di semua form · ganti nama otomatis memperbarui semua data</small></div></header><div class="tabs">${Object.entries(MK).map(([k,[l]])=>`<button data-mt="${k}" class="${k==MT?'pri':''}">${l} (${(DB.master[k]||[]).length})</button>`).join('')}</div>
- <div class="note">${ord?'Item ini dipakai sebagai ceklis di menu Perlengkapan & Dokumen.':'Tip: gabungkan nama ganda (mis. "UST SURYA" dan "USTADZ SURYA") dengan <b>Ganti nama</b> salah satunya menjadi nama yang lain.'}</div>
- <div style="display:flex;gap:8px;max-width:560px;margin-bottom:12px"><input id="mnew" placeholder="Tambah ${MK[MT][0].toLowerCase()} baru"><button class="pri" id="madd">Tambah</button></div>`+
- tb(['Nama',ord?'':'Dipakai di data',''],L.map((v,i)=>`<tr><td><b>${esc(v)}</b></td><td>${ord?'':usage(MT,v)}</td><td class="act"><a data-rn="${i}">Ganti nama</a><a data-rm="${i}" style="color:var(--s-can)">Hapus dari daftar</a></td></tr>`));
- $('main').querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{MT=b.dataset.mt;render()});
- $('madd').onclick=()=>{const v=$('mnew').value;if(!v.trim())return;addMaster(MT,ord?v.trim():up(v));if(ord){DB.master[MT]=[...new Set(DB.master[MT])]}save();render()};
- $('mnew').onkeydown=e=>{if(e.key=='Enter')$('madd').click()};
- $('main').querySelectorAll('[data-rn]').forEach(a=>a.onclick=()=>{const from=L[a.dataset.rn],to=prompt('Ganti nama "'+from+'" menjadi:',from);if(to!=null){renameMaster(MT,from,to);save();toast('Nama diperbarui di semua data ✓');render()}});
- $('main').querySelectorAll('[data-rm]').forEach(a=>a.onclick=()=>{const v=L[a.dataset.rm],u=ord?0:usage(MT,v);confirmBox(`Hapus "${v}" dari daftar pilihan?${u?` (Data lama yang memakai nama ini tetap tersimpan.)`:''}`,'Hapus',()=>{DB.master[MT]=L.filter(x=>x!=v);save();render()})})}
-
-// ================= KELOLA USER / LOG / IMPOR-EKSPOR (Super Admin) =================
-const fts=ms=>{if(!ms)return'–';const d=new Date(ms);return d.getDate()+' '+BL[d.getMonth()].slice(0,3)+' '+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-async function users(){$('main').innerHTML='<header><div><h2>Kelola User</h2><small>Hanya email yang terdaftar di sini yang bisa masuk</small></div></header><p>Memuat…</p>';
- let L;try{L=await FBX.listUsers()}catch(e){$('main').innerHTML='<div class="note">Gagal memuat: '+esc(e.message)+'</div>';return}
- L.sort((a,b)=>a.email.localeCompare(b.email));
- const ROOT=FBX.rootEmail.toLowerCase(),rootRow=`<tr><td><b>${esc(FBX.rootEmail)}</b></td><td>Amanda</td><td>Super Admin <small>(utama)</small></td><td><span class="bdg" style="background:var(--s-mat);color:#fff">Aktif</span></td><td class="act"><small>Tidak bisa diubah</small></td></tr>`;
- $('main').innerHTML=`<header><div><h2>Kelola User</h2><small>Hanya email yang terdaftar di sini yang bisa masuk</small></div></header>
- <div class="note"><b>Cara menambah:</b> isi email, nama, dan role, lalu klik <b>Tambah user</b>. Semua user masuk lewat <b>Google</b>: orangnya cukup klik <b>Masuk dengan Google</b> di halaman login memakai akun Gmail yang didaftarkan di sini.<br>Super Admin utama: <b>${esc(FBX.rootEmail)}</b> (selalu punya akses penuh).</div>
- <form id="uf" class="grid" style="margin-bottom:16px;align-items:end"><label>Email<input name="email" type="email" required placeholder="nama@email.com"></label><label>Nama<input name="name" required></label><label>Role<select name="role"><option value="staff">Staff</option><option value="super_admin">Super Admin</option></select></label><button class="pri">+ Tambah user</button></form>`+
- tb(['Email','Nama','Role','Status',''],[rootRow,...L.filter(u=>u.email!=ROOT).map(u=>`<tr><td><b>${esc(u.email)}</b></td><td>${esc(u.name||'')}</td><td><select data-role="${esc(u.email)}" style="min-width:140px"><option value="staff" ${u.role!='super_admin'?'selected':''}>Staff</option><option value="super_admin" ${u.role=='super_admin'?'selected':''}>Super Admin</option></select></td><td>${u.active===false?'<span class="bdg" style="background:var(--s-can);color:#fff">Nonaktif</span>':'<span class="bdg" style="background:var(--s-mat);color:#fff">Aktif</span>'}</td><td class="act"><a data-tg="${esc(u.email)}">${u.active===false?'Aktifkan':'Nonaktifkan'}</a><a data-rm="${esc(u.email)}" style="color:var(--s-can)">Hapus</a></td></tr>`)]);
- const by=e=>L.find(u=>u.email==e);
- $('uf').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,em=f.email.value.trim().toLowerCase(),btn=e.target.querySelector('button');btn.disabled=true;btn.textContent='Memproses…';
-  try{await FBX.saveUser({email:em,name:f.name.value.trim(),role:f.role.value,active:true});
-   toast('User ditambahkan ✓ — minta orangnya klik "Masuk dengan Google"');users()}
-  catch(x){toast('Gagal: '+(x.code=='auth/invalid-email'?'format email tidak valid':x.message),1);users()}};
- $('main').querySelectorAll('[data-role]').forEach(s=>s.onchange=async()=>{try{await FBX.saveUser({...by(s.dataset.role),role:s.value});toast('Role diubah ✓');users()}catch(x){toast('Gagal: '+x.message,1)}});
- $('main').querySelectorAll('[data-tg]').forEach(a=>a.onclick=async()=>{const u=by(a.dataset.tg);try{await FBX.saveUser({...u,active:u.active===false});users()}catch(x){toast('Gagal: '+x.message,1)}});
- $('main').querySelectorAll('[data-rm]').forEach(a=>a.onclick=()=>confirmBox('Hapus user '+a.dataset.rm+'? Orang ini tidak bisa masuk lagi.','Hapus',async()=>{try{await FBX.removeUser(a.dataset.rm);users()}catch(x){toast('Gagal: '+x.message,1)}}))}
-const LG={items:[],cur:null,done:false,f:{u:'',m:'',a:'',d1:'',d2:''}};
-const ACT={create:['Tambah','var(--s-mat)'],update:['Ubah','var(--s-iss)'],delete:['Hapus','var(--s-can)'],login:['Login','#6b7280'],logout:['Logout','#6b7280'],user:['User','var(--acc)'],import:['Impor','var(--acc)']};
-async function logs(more){if(!more){LG.items=[];LG.cur=null;LG.done=false}
- if(!LG.done){$('main').innerHTML='<header><div><h2>Log Aktivitas</h2></div></header><p>Memuat…</p>';try{const r=await FBX.loadLogs(LG.cur);LG.items.push(...r.items);LG.cur=r.cursor;if(r.items.length<300)LG.done=true}catch(e){$('main').innerHTML='<div class="note">Gagal memuat log: '+esc(e.message)+'</div>';return}}
- const f=LG.f,U=[...new Set(LG.items.map(x=>x.email))].sort(),M=[...new Set(LG.items.map(x=>x.menu).filter(Boolean))].sort();
- const R=LG.items.filter(x=>(!f.u||x.email==f.u)&&(!f.m||x.menu==f.m)&&(!f.a||x.action==f.a)&&(!f.d1||x.ts>=new Date(f.d1+'T00:00:00').getTime())&&(!f.d2||x.ts<=new Date(f.d2+'T23:59:59').getTime()));
- $('main').innerHTML=`<header><div><h2>Log Aktivitas</h2><small>Riwayat semua perubahan di sistem · hanya bisa dibaca, tidak bisa diubah atau dihapus siapa pun</small></div><button id="lr">↻ Muat ulang</button></header>
- <div class="grid" style="margin-bottom:12px"><label>User<select id="fu"><option value="">Semua</option>${U.map(x=>`<option ${x==f.u?'selected':''}>${esc(x)}</option>`).join('')}</select></label><label>Menu<select id="fm"><option value="">Semua</option>${M.map(x=>`<option ${x==f.m?'selected':''}>${esc(x)}</option>`).join('')}</select></label><label>Aksi<select id="fa"><option value="">Semua</option>${Object.entries(ACT).map(([k,v])=>`<option value="${k}" ${k==f.a?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>Dari tanggal${dtIn('id="fd1"',f.d1,0)}</label><label>Sampai tanggal${dtIn('id="fd2"',f.d2,0)}</label></div>
- <p style="color:var(--mute);font-weight:700">${R.length} dari ${LG.items.length} catatan dimuat</p>`+
- tb(['Waktu','User','Aksi','Menu','Data','Perubahan'],R.map(x=>{const a=ACT[x.action]||[x.action,'#6b7280'];return`<tr><td style="white-space:nowrap">${fts(x.ts)}</td><td><b>${esc(x.name||x.email)}</b><br><small>${esc(x.email)}</small></td><td><span class="bdg" style="background:${a[1]};color:#fff">${a[0]}</span></td><td>${esc(x.menu||'')}</td><td>${esc(x.ref||'')}</td><td style="font-size:.85rem;min-width:260px">${(x.changes||[]).map(c=>`<div><b>${esc(c.f)}</b>${c.from!==undefined&&c.from!==''?': <s style="color:var(--mute)">'+esc(c.from)+'</s> → ':': '}${esc(c.to??'')}</div>`).join('')||esc(x.note||'')}</td></tr>`}))+(LG.done?'':'<p><button id="lm">Muat 300 lagi</button></p>');
- bindDates($('main'));
- [['fu','u'],['fm','m'],['fa','a'],['fd1','d1'],['fd2','d2']].forEach(([id,k])=>$(id).onchange=e=>{LG.f[k]=e.target.value;logs(true)});
- $('lr').onclick=()=>logs(false);if($('lm'))$('lm').onclick=()=>logs(true)}
-function dataio(){$('main').innerHTML=`<header><div><h2>Impor / Ekspor Data</h2><small>Khusus Super Admin</small></div></header>
- <h3>Ekspor</h3><div class="note">Unduh salinan semua data (grup, push selling, release, quotation, manifest, dll.) sebagai file JSON untuk cadangan.</div><p><button class="pri" id="ex">⬇ Unduh cadangan (JSON)</button></p>
- <h3>Impor</h3><div class="note"><b>Dipakai sekali untuk memasukkan data awal.</b> Dokumen dengan ID yang sama akan <b>ditimpa</b>; dokumen lain tidak disentuh. Aktivitas ini dicatat di Log.</div>
- <p><input type="file" id="imf" accept="application/json" style="max-width:420px"></p><p><button class="pri" id="im">Impor ke database</button></p><div id="ims" style="font-weight:700"></div>`;
- $('ex').onclick=()=>FBX.exportJSON();
- $('im').onclick=async()=>{const f=$('imf').files[0];if(!f){toast('Pilih file JSON dulu',1);return}let o;try{o=JSON.parse(await f.text())}catch(e){toast('File bukan JSON yang valid',1);return}
-  const n=ARR.reduce((a,c)=>a+(o[c]?.length||0),0);confirmBox(`Impor ${n} dokumen ke database? Dokumen dengan ID sama akan ditimpa.`,'Impor',async()=>{$('ims').textContent='Mengimpor…';try{const r=await FBX.importJSON(o,p=>$('ims').textContent='Mengimpor… '+p);$('ims').innerHTML='✅ Selesai: '+r+' dokumen diimpor.'}catch(e){$('ims').innerHTML='<span style="color:var(--s-can)">Gagal: '+esc(e.message)+'</span>'}})}}
-
-// ================= START =================
-const PAGES={dashboard:dash,groups:monthRep,review:afterTrip,manifest,perlDok,outGroup,outTL:()=>agg('Tour Leader Report','tourLeader','skorTL','plusTL','minusTL'),outLO:()=>agg('Land Operator Report','landOperator','skorLO','plusLO','minusLO'),master,users,logs,dataio};
-try{if(localStorage.getItem('whi-hs')==='1')document.body.classList.add('hs')}catch(e){}
-$('navtg').onclick=()=>{const h=document.body.classList.toggle('hs');try{localStorage.setItem('whi-hs',h?'1':'0')}catch(e){}};
-window.APP={DB,ARR,get ME(){return ME},setMe(m){ME=m},sort:sortCol,label:logLabel,flabel:fieldLabel,fvalue:fieldValue,menu:COLMENU,
- start(){ensure(DB);ARR.forEach(sortCol);started=true;save();render()},
- refresh(){if(started)render()},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
- setSync(t){SYNC=t;const e=$('syncst');if(e)e.textContent=t}};
+## Catatan teknis
+- **Penyimpanan**: tiap perubahan ditulis ke Firestore otomatis (± 1 detik) dan disinkronkan ke user lain. Indikator ada di bawah menu (*Tersimpan ✓*).
+- **Edit bersamaan**: penyimpanan per kolom (field). Jika dua orang mengubah *kolom yang sama* di data yang sama, yang terakhir menyimpan yang menang.
+- **Lampiran** (gambar/PDF) disimpan di dalam dokumen, batas ±650 KB per file (gambar otomatis dikecilkan). Untuk lampiran besar nanti perlu Firebase Storage (butuh paket Blaze).
+- **Kuota gratis Firebase (Spark)** cukup untuk tim kecil: tiap kali halaman dibuka membaca ±1.100 dokumen (50.000 baca/hari gratis).
+- Domain `fonts.googleapis.com` dipakai untuk font; bila diblokir, tampilan memakai font sistem.
