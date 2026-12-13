@@ -2,7 +2,7 @@
 
 Sistem internal tim Operation PT. Wisata Halal Indonesia — web statis (HTML/JS) dengan **Firebase** (Login + Firestore) dan di-host di **Vercel**.
 
-- Login email/password atau Google, hanya untuk email yang didaftarkan Super Admin
+- Login hanya lewat Google, hanya untuk email yang didaftarkan Super Admin
 - Role: **Super Admin** (kelola user, log aktivitas, impor/ekspor) dan **Staff**
 - **Log aktivitas**: siapa mengubah apa, kapan, nilai sebelum → sesudah (hanya bisa ditambah, tidak bisa diubah/dihapus)
 - Tidak ada build step: isi folder `public/` langsung disajikan
@@ -29,7 +29,7 @@ git push -u origin main
 
 ### 2. Firebase
 1. <https://console.firebase.google.com> → **Add project**.
-2. **Build → Authentication → Get started** → aktifkan provider **Email/Password** dan **Google**.
+2. **Build → Authentication → Get started** → aktifkan provider **Google** saja (Email/Password tidak dipakai, biarkan nonaktif).
 3. **Build → Firestore Database → Create database** → pilih *Production mode*, lokasi `asia-southeast2 (Jakarta)`.
 4. **Project settings → General → Your apps → Web (`</>`)** → daftarkan app → salin objek `firebaseConfig` ke `public/js/config.js`, lalu commit & push. (Config ini bukan rahasia; keamanan ada di rules.)
 5. **Deploy rules** — pilih salah satu:
