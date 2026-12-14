@@ -24,12 +24,23 @@ service cloud.firestore {
       return isRoot() || (isMember() && get(allowedPath()).data.role == 'super_admin');
     }
 
-    // ---- Data operasional: semua member boleh baca/tulis ----
+    // ---- Data operasional ----
+    function dataColl(c) {
+      return c in ['groups','push','release','product','productHighlight','offering',
+                   'review','files','tlSchedule','seatBlock','budgetPlan',
+                   'manifest','perl','meta'];
+    }
+    // Koleksi yang boleh dihapus oleh staff biasa (sesuai tombol Hapus di aplikasi).
+    // Koleksi inti (grup, push selling, release, manifest, perlengkapan, master/meta)
+    // hanya boleh dihapus Super Admin. Aplikasi memang tidak punya tombol hapus untuk
+    // data itu, jadi aturan ini hanya melindungi dari bug atau akses di luar aplikasi.
+    function staffDeletable(c) {
+      return c in ['product','productHighlight','offering','review','files',
+                   'tlSchedule','seatBlock','budgetPlan'];
+    }
     match /{coll}/{id} {
-      allow read, write: if isMember() &&
-        coll in ['groups','push','release','product','productHighlight','offering',
-                 'review','files','tlSchedule','seatBlock','budgetPlan',
-                 'manifest','perl','meta'];
+      allow read, create, update: if isMember() && dataColl(coll);
+      allow delete: if isMember() && dataColl(coll) && (staffDeletable(coll) || isSuper());
     }
 
     // ---- Daftar user yang boleh masuk ----
