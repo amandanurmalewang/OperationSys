@@ -23,6 +23,107 @@ function bindDates(root){root.querySelectorAll('.dtw').forEach(w=>{if(w._b)retur
  w.querySelector('.dtp').onclick=()=>{try{pk.value=h.value||'';pk.showPicker()}catch(e){try{pk.focus();pk.click()}catch(_){}}};
  pk.onchange=()=>{x.value=i2d(pk.value);sync()}})}
 
+// ================= ITINERARY (format WHI): isian per hari + dokumen cetak =================
+const WHI={hdr:'img/kop-header.png',ftr:'img/kop-footer.png'};
+const TRN=['FLIGHT','BUS','KERETA','KAPAL','ARRIVAL'];
+const DEFPRICES=[{l:'HARGA PAKET'},{l:'ANAK NO BED (USIA 0–5 TAHUN)'},{l:'SINGLE SUPPLEMENT (1 KAMAR SENDIRI)',plus:true}];
+const svgI=(p,c,s)=>`<svg viewBox="0 0 24 24" width="${s||14}" height="${s||14}" fill="${c||'#fff'}"><path d="${p}"/></svg>`;
+const PLANE='M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z';
+const optSel=(L,v,cls)=>`<select class="${cls}"><option value=""></option>${L.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select>`;
+const dayRow=(d,i)=>{d=d||{};return`<tr class="dyr"><td class="dno"><b>DAY</b><br><b class="dn">${i+1}</b></td><td class="dpg"><input class="dt" value="${esc(d.t||'')}" placeholder="Judul hari, mis. KUNMING – DALI"><input class="dtk" value="${esc(d.tw||'')}" placeholder="Toko wajib (opsional), mis. Yak Museum"><textarea class="dl" rows="4" placeholder="Program: satu poin per baris">${esc(d.l??d.desc??'')}</textarea><input class="dop" value="${esc(d.op||'')}" placeholder="Optional (opsional), mis. Tiger Leaping Gorge — RMB 280/pax"></td><td class="dml"><label class="ck"><input type="checkbox" class="dmp" ${d.mp?'checked':''}> Sarapan</label><label class="ck"><input type="checkbox" class="dms" ${d.ms?'checked':''}> Siang</label><label class="ck"><input type="checkbox" class="dmm" ${d.mm?'checked':''}> Malam</label></td><td class="dht"><textarea class="dh" rows="4" placeholder="Baris 1: ★4 KUNMING&#10;Baris 2: nama hotel (setaraf)">${esc(d.h||'')}</textarea><a class="dsm">sama dengan hari sebelumnya</a></td><td class="dtr">${optSel(TRN,d.t1,'dt1')}${optSel(TRN,d.t2,'dt2')}<input class="dtn" value="${esc(d.tn||'')}" placeholder="mis. ± 4,5 jam"></td><td class="act"><a class="dx">Hapus</a></td></tr>`};
+const dayBox=(f,v)=>{const a=Array.isArray(v)&&v.length?v:[{}];return`<div class="dyb" data-dy><div class="tbl" style="margin:0"><table class="dyt"><thead><tr><th>Hari</th><th>Destinasi &amp; Program</th><th>Makan</th><th>Akomodasi</th><th>Transport</th><th>Opsi</th></tr></thead><tbody>${a.map((d,i)=>dayRow(d,i)).join('')}</tbody></table></div><div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="sm" data-dadd>+ Tambah Hari</button><small style="color:var(--mute)">Tanggal tiap hari dihitung otomatis dari "Tanggal hari ke-1".</small></div>${f._old?`<div class="note" style="margin:8px 0 0">Itinerary lama (teks): ${esc(f._old)}</div>`:''}<input type="hidden" name="${f.k}" value="${esc(JSON.stringify(Array.isArray(v)?v:[]))}"></div>`};
+function bindDays(root){root.querySelectorAll('[data-dy]').forEach(b=>{if(b._b)return;b._b=1;
+ const h=b.querySelector('input[name]'),tb=b.querySelector('tbody'),q=(r,x)=>r.querySelector(x);
+ const sync=()=>{[...tb.rows].forEach((r,i)=>q(r,'.dn').textContent=i+1);h.value=JSON.stringify([...tb.rows].map(r=>({t:q(r,'.dt').value.trim(),tw:q(r,'.dtk').value.trim(),l:q(r,'.dl').value.trim(),op:q(r,'.dop').value.trim(),mp:q(r,'.dmp').checked,ms:q(r,'.dms').checked,mm:q(r,'.dmm').checked,h:q(r,'.dh').value.trim(),t1:q(r,'.dt1').value,t2:q(r,'.dt2').value,tn:q(r,'.dtn').value.trim()})).filter(x=>x.t||x.tw||x.l||x.op||x.mp||x.ms||x.mm||x.h||x.t1||x.t2||x.tn))};
+ b.addEventListener('input',sync);b.addEventListener('change',sync);
+ q(b,'[data-dadd]').onclick=()=>{tb.insertAdjacentHTML('beforeend',dayRow({},tb.rows.length));sync()};
+ b.addEventListener('click',e=>{const x=e.target.closest('.dx'),y=e.target.closest('.dsm');if(x){x.closest('tr').remove();sync()}if(y){const r=y.closest('tr'),p=r.previousElementSibling;if(p){q(r,'.dh').value=q(p,'.dh').value;sync()}}})})}
+// rincian biaya: daftar bebas (keterangan + nominal)
+const prRow=p=>{p=p||{};return`<tr><td><input class="pl" value="${esc(p.l||'')}" placeholder="mis. HARGA PAKET"></td><td><input class="pv" type="number" value="${esc(p.v??'')}" placeholder="Nominal per pax (IDR)"></td><td style="text-align:center"><label class="ck"><input type="checkbox" class="pp" ${p.plus?'checked':''}> tambahan (+)</label></td><td class="act"><a class="px">Hapus</a></td></tr>`};
+const priceBox=(f,v)=>{const a=Array.isArray(v)&&v.length?v:[{}];return`<div class="prb" data-pb><div class="tbl" style="margin:0"><table class="ft"><thead><tr><th>Keterangan</th><th>Nominal per pax (IDR)</th><th>Tanda +</th><th>Opsi</th></tr></thead><tbody>${a.map(p=>prRow(p)).join('')}</tbody></table></div><div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="sm" data-padd>+ Tambah Baris Biaya</button><small style="color:var(--mute)">Baris tanpa nominal tidak ikut dicetak.</small></div><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(Array.isArray(v)?v:[]))}"></div>`};
+function bindPrices(root){root.querySelectorAll('[data-pb]').forEach(b=>{if(b._b)return;b._b=1;
+ const h=b.querySelector('input[name]'),tb=b.querySelector('tbody'),q=(r,x)=>r.querySelector(x);
+ const sync=()=>{h.value=JSON.stringify([...tb.rows].map(r=>{const v=q(r,'.pv').value;return{l:q(r,'.pl').value.trim(),v:v===''?'':Number(v),plus:q(r,'.pp').checked}}).filter(x=>x.l||x.v!==''))};
+ b.addEventListener('input',sync);b.addEventListener('change',sync);
+ q(b,'[data-padd]').onclick=()=>{tb.insertAdjacentHTML('beforeend',prRow({}));sync()};
+ b.addEventListener('click',e=>{const x=e.target.closest('.px');if(x){x.closest('tr').remove();sync()}})})}
+
+const rpd=n=>(+n||0).toLocaleString('id-ID');
+const paras=t=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+const fd2=d=>d?String(d.getDate()).padStart(2,'0')+' '+BL[d.getMonth()].slice(0,3):'';
+const fdy=d=>d?fd2(d)+' '+d.getFullYear():'';
+const hm=s=>s&&s.length>10?s.slice(11,16):'';
+const ITIN_CSS=`@page{size:A4;margin:0}
+:root{--or:#EA580C;--sl:#1E293B;--mu:#475569;--bd:#CBD5E1;--zb:#F8FAFC}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;font-size:8.5pt;line-height:1.4;color:var(--sl);background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{position:fixed;top:3mm;left:11mm;right:11mm;height:28mm}.hd img,.ft img{display:block;width:100%;height:auto}
+.ft{position:fixed;bottom:3mm;left:11mm;right:11mm;height:19mm}
+table.wrap{width:100%;border-collapse:collapse}.wrap td{padding:0}.sph{height:32mm}.spf{height:23mm}
+.wrap td.body{padding:0 11mm}
+.ban{background:var(--or);color:#fff;padding:3.5mm 5mm 4mm;border-radius:1.5mm}
+.ban .kd{text-align:right;font-size:7.5pt;font-weight:700;letter-spacing:.04em;color:#FDE68A}
+.ban .bt{font-size:19pt;font-weight:800;line-height:1.12;margin-top:1mm}
+.ban .br{font-size:10pt;margin-top:1.4mm;color:#FFF7ED}
+table.inf{width:100%;border-collapse:collapse;margin:3mm 0 1mm}
+.inf td{vertical-align:top;padding:0}.il{width:64%;padding-right:3.5mm!important}.ir{width:36%}
+.kv{margin-bottom:1mm;font-size:9pt}.kv b:first-child{color:var(--or)}
+.fh{background:var(--sl);color:#fff;font-weight:700;font-size:8pt;padding:1.4mm 2.4mm;margin-top:1.5mm;border-radius:1mm 1mm 0 0}
+.fh svg{vertical-align:-1.5px;margin-right:1.4mm}
+table.fl{width:100%;border-collapse:collapse;font-size:7.8pt}.fl td{border:.25mm solid var(--bd);padding:1mm 2mm;background:var(--zb)}
+.bg{font-size:7.6pt;color:var(--mu);margin-top:1.2mm}
+.hl{background:#FFF7ED;border:.3mm solid #FDBA74;border-radius:1.5mm;padding:2.6mm 3mm;font-size:8pt}.hl>b{color:var(--or);font-size:9pt;display:block;margin-bottom:1mm}
+ul{margin:0;padding:0;list-style:none}li{margin:0 0 .6mm;padding-left:3.2mm;position:relative}li:before{content:'•';position:absolute;left:0;color:var(--or)}
+h2.st{margin:4.5mm 0 2mm;font-size:10.5pt;font-weight:800;border-left:1.4mm solid var(--or);padding-left:2.4mm;color:var(--sl);break-after:avoid;page-break-after:avoid}
+table.it{width:100%;border-collapse:collapse;font-size:8pt}
+.it th{background:var(--or);color:#fff;font-size:7.4pt;padding:2mm 1.5mm;text-align:center;border:.25mm solid #fff}
+.it td{border:.25mm solid var(--bd);padding:1.8mm 2mm;vertical-align:top}.it tr{break-inside:avoid;page-break-inside:avoid}
+.it td.c{text-align:center}.it td.d1{background:var(--zb);width:19mm}.it .dy{color:var(--or);font-size:8.4pt}
+.it .pt{display:block;margin-bottom:.8mm;text-transform:uppercase;font-size:8.6pt}.it .tw{color:var(--or);font-weight:700}.it .op{font-style:italic;color:#1E40AF}
+.it td.ml{width:21mm;font-size:7.6pt}.ml .y{font-weight:700}.ml .no{color:#94A3B8}
+.it .hn{color:var(--or);display:block}.it td.tr{width:23mm}.tr .tn{font-size:7.2pt;color:var(--mu)}
+table.pr{width:100%;border-collapse:collapse;table-layout:fixed;break-inside:avoid;page-break-inside:avoid}
+.pr th{background:var(--or);color:#fff;font-size:7.6pt;padding:2mm;text-align:center;border:.25mm solid #fff}.pr td{border:.25mm solid var(--bd);padding:2.6mm;text-align:center;font-weight:800;font-size:10pt}
+.nt{background:#FFF7ED;border:.3mm solid #FDBA74;border-radius:1.5mm;padding:2.6mm 3.2mm;font-size:8pt;break-inside:avoid;page-break-inside:avoid}.nt b{color:var(--or);display:block}
+table.ie{width:calc(100% + 6mm);margin:3mm -3mm 0;border-collapse:separate;border-spacing:3mm 0;font-size:8pt;break-inside:avoid;page-break-inside:avoid}
+.ie td{width:50%;vertical-align:top;border-radius:1.5mm;padding:2.6mm 3.2mm}
+.ie td.ok{background:#ECFDF5;color:#065F46}.ie td.ng{background:#FEF2F2;color:#991B1B}.ie td>b{display:block;margin-bottom:1mm;font-size:8.6pt}
+.ie li:before,.ot li:before{color:inherit}
+.ot{background:#EFF6FF;color:#1E40AF;border-radius:1.5mm;padding:2.6mm 3.2mm;margin-top:3mm;font-size:8pt;break-inside:avoid;page-break-inside:avoid}.ot>b{display:block;margin-bottom:1mm;font-size:8.6pt}
+@media screen{body{max-width:210mm;margin:0 auto;box-shadow:0 0 14px #0006}.hd,.ft{position:static;height:auto;padding:3mm 11mm 0}.ft{padding-bottom:3mm}.sph,.spf{display:none}}`;
+function itinDoc(r){
+ const D=(Array.isArray(r.days)?r.days:[]).filter(Boolean),n=D.length,st=dOf(r.tglBerangkat),
+  at=i=>st?new Date(st.getFullYear(),st.getMonth(),st.getDate()+i):null,en=n?at(n-1):null,
+  rng=st?(n>1&&en?(st.getFullYear()==en.getFullYear()?fd2(st)+' – '+fdy(en):fdy(st)+' – '+fdy(en)):fdy(st))+(n?` (${n} Hari)`:''):'',
+  U=p=>new URL(p,document.baseURI).href,
+  fl=(Array.isArray(r.flights)?r.flights:[]).filter(x=>x&&(x.no||x.sektor||x.dep)),
+  air=[...new Set(fl.map(x=>x.airline).filter(Boolean))].join(' / ').toUpperCase(),
+  flR=x=>{const a=x.dep?dOf(x.dep.slice(0,10)):null,b=x.arr?dOf(x.arr.slice(0,10)):null,df=a&&b?Math.round((b-a)/864e5):0,
+   dt=a?(df>0?fd2(a)+' – '+fd2(b):fdy(a)):'',tm=hm(x.dep)+(x.arr?(hm(x.dep)?' – ':'')+hm(x.arr)+(df>0?'+'+df:''):'');
+   return`<tr><td><b>${esc(x.no||'')}</b></td><td>${esc(dt)}</td><td>${esc((x.sektor||'').replace(/\s*-\s*/g,' – '))}</td><td><b>${esc(tm)}</b></td></tr>`},
+  P=(Array.isArray(r.prices)?r.prices:[]).filter(x=>x&&+x.v>0),
+  bl=t=>{const a=paras(t);return a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''},
+  meal=(v,k)=>v?`<div class="y">${k} : YES</div>`:`<div class="no">${k} : –</div>`,
+  hot=t=>{const a=paras(t);return a.length>1?`<b class="hn">${esc(a[0])}</b><div>${a.slice(1).map(x=>esc(x)).join('<br>')}</div>`:esc(a[0]||'')},
+  trn=d=>[d.t1,d.t2].filter(Boolean).map(x=>`<b>${esc(x)}</b>`).join('<br>')+(d.tn?`<div class="tn">${esc(d.tn)}</div>`:''),
+  row=(d,i)=>{const dt=at(i);return`<tr><td class="c d1"><b class="dy">DAY ${String(i+1).padStart(2,'0')}</b><div>${esc(dt?fdy(dt):'')}</div></td><td><b class="pt">${esc(d.t||'')}</b>${d.tw?`<div class="tw">• TOKO WAJIB: ${esc(d.tw)}</div>`:''}${paras(d.l??d.desc).map(x=>`<div>• ${esc(x)}</div>`).join('')}${d.op?`<div class="op">• OPTIONAL: ${esc(d.op)}</div>`:''}</td><td class="c ml">${meal(d.mp,'B')}${meal(d.ms,'L')}${meal(d.mm,'D')}</td><td class="c">${hot(d.h)}</td><td class="c tr">${trn(d)}</td></tr>`};
+ return`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(r.kode||r.produk||'Itinerary')}</title><style>${ITIN_CSS}</style></head><body>
+<div class="hd"><img src="${U(WHI.hdr)}" alt="WHI Tour &amp; Travel"></div><div class="ft"><img src="${U(WHI.ftr)}" alt="Kantor Pusat WHI"></div>
+<table class="wrap"><thead><tr><td><div class="sph"></div></td></tr></thead><tfoot><tr><td><div class="spf"></div></td></tr></tfoot><tbody><tr><td class="body">
+<div class="ban"><div class="kd">KODE TOUR: ${esc(r.kode||'-')}</div><div class="bt">${esc(r.produk||'')}</div>${r.rute?`<div class="br">${esc(r.rute)}</div>`:''}</div>
+<table class="inf"><tr><td class="il"><div class="kv"><b>DATE</b> : <b>${esc(rng||'-')}</b></div><div class="kv"><b>TOTAL</b> : <b>${r.pax?esc(r.pax)+' PAX':'-'}</b></div>${fl.length?`<div class="fh">${svgI(PLANE,'#fff',11)}FLIGHT DETAILS${air?` (${esc(air)})`:''}</div><table class="fl">${fl.map(flR).join('')}</table>`:''}${r.bagasi?`<div class="bg"><b>Baggage Details:</b> ${esc(r.bagasi)}</div>`:''}</td><td class="ir">${r.highlight?`<div class="hl"><b>✦ HIGHLIGHT TOUR</b>${bl(r.highlight)}</div>`:''}</td></tr></table>
+${n?`<h2 class="st">ITINERARY (${n} HARI)</h2><table class="it"><thead><tr><th>DATE</th><th>DESTINATION &amp; PROGRAM</th><th>MEALS</th><th>ACCOMMODATION</th><th>TRANSPORT</th></tr></thead><tbody>${D.map(row).join('')}</tbody></table>`:''}
+${P.length?`<h2 class="st">RINCIAN BIAYA</h2><table class="pr"><tr>${P.map(x=>`<th>${esc(x.l||'')}</th>`).join('')}</tr><tr>${P.map(x=>`<td>${x.plus?'+ ':''}IDR ${rpd(x.v)} / pax</td>`).join('')}</tr></table>`:''}
+${r.catatan?`<h2 class="st">KETENTUAN PAKET</h2><div class="nt"><b>NOTE:</b>${paras(r.catatan).map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}</div>`:''}
+${r.inc||r.exc?`<table class="ie"><tr><td class="ok"><b>✓ HARGA SUDAH TERMASUK</b>${bl(r.inc)}</td><td class="ng"><b>✕ HARGA BELUM TERMASUK</b>${bl(r.exc)}</td></tr></table>`:''}
+${r.optt?`<div class="ot"><b>OPTIONAL TOUR (PILIHAN TAMBAHAN / TIDAK WAJIB)</b>${bl(r.optt)}</div>`:''}
+</td></tr></tbody></table></body></html>`}
+function itinPreview(r){if(!r)return;const o0=document.getElementById('docov');if(o0)o0.remove();
+ const o=document.createElement('div');o.id='docov';o.innerHTML='<div class="dvb"><b>Pratinjau Itinerary</b><span><button class="pri" id="dvp" type="button">Cetak / Simpan PDF</button> <button id="dvx" type="button">Tutup</button></span></div><iframe id="dvf" title="Pratinjau"></iframe>';
+ document.body.appendChild(o);const fr=o.querySelector('#dvf');fr.srcdoc=itinDoc(r);
+ o.querySelector('#dvx').onclick=()=>o.remove();
+ o.querySelector('#dvp').onclick=()=>{const w=fr.contentWindow,t=document.title;document.title=(r.kode||r.produk||'Itinerary')+' - Itinerary';w.focus();w.print();setTimeout(()=>{document.title=t},1500)}}
+
 // ================= FLIGHT DETAILS: baris penerbangan (tambah baris untuk transit) =================
 const FDIR=['Berangkat','Kembali'];
 const flRow=(r,i)=>{r=r||{};return`<tr><td class="fno">${i+1}</td><td><select class="fa"><option value=""></option>${optList(DB.master.airline||[],r.airline||'').map(o=>`<option ${o==r.airline?'selected':''}>${esc(o)}</option>`).join('')}</select></td><td><input class="fn" value="${esc(r.no||'')}" placeholder="mis. SV 817"></td><td><select class="fd"><option value=""></option>${FDIR.map(o=>`<option ${o==r.arah?'selected':''}>${o}</option>`).join('')}</select></td><td><input class="fs" value="${esc(r.sektor||'')}" placeholder="mis. CGK-JED"></td><td>${dtIn('class="fdep"',r.dep,1)}</td><td>${dtIn('class="farr"',r.arr,1)}</td><td class="act"><a class="fx" style="color:var(--s-can)">Hapus</a></td></tr>`};
@@ -59,7 +160,7 @@ const S=[
 {id:'qtnSU',col:'product',fix:{tipe:'Series',kategori:'Umroh'},title:'Quotation Series Umroh',sheet:'SERIES – QUOTATION',fields:[F('produk','Produk',{list:1,req:1}),F('pic','PIC',{...cb('pic'),list:1}),F('totalSeat','Total Seat',{list:1}),F('specialReq','Special Req'),F('tanggal','Tanggal',{type:'date',list:1}),F('airline','Airline',{...cb('airline'),list:1}),F('flights','Flight Details',{type:'flights'}),F('landOperator','Land Operator',{...cb('landOperator'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('progress','Progress',{...sel(['-','PROCESS','DONE']),list:1}),F('checklist','Checklist',{type:'check'})]},
 {id:'qtnSL',col:'product',fix:{tipe:'Series',kategori:'Leisure'},dflt:{kategori:'Leisure'},title:'Quotation Series Leisure',sheet:'SERIES – QUOTATION',fields:[F('produk','Produk',{list:1,req:1}),F('pic','PIC',{...cb('pic'),list:1}),F('totalSeat','Total Seat',{list:1}),F('specialReq','Special Req'),F('tanggal','Tanggal',{type:'date',list:1}),F('airline','Airline',{...cb('airline'),list:1}),F('flights','Flight Details',{type:'flights'}),F('landOperator','Land Operator',{...cb('landOperator'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('progress','Progress',{...sel(['-','PROCESS','DONE']),list:1}),F('checklist','Checklist',{type:'check'})]},
 {id:'katalogU',col:'productHighlight',fix:{kategori:'Umroh'},title:'Itinerary Series Umroh',sheet:'PRODUCT HIGHLIGHT',fields:[F('bulan','Bulan',{...sel(BL),list:1}),F('produk','Produk',{list:1,req:1}),F('tanggal','Tanggal',{list:1}),F('airline','Airline',{...cb('airline'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('maxDisc','Max Disc / pax',{type:'number'}),F('tipping','Tipping / Visa / Biaya lain',{type:'textarea'}),F('highlight','Highlight',{type:'textarea'}),F('status','Status',{...sel(['AVAILABLE','SOLD','CANCEL']),list:1}),F('itinerary','Itinerary (per hari)',{type:'textarea'}),F('gambar','Gambar / flyer',{type:'img',list:1})]},
-{id:'katalog',col:'productHighlight',fix:{kategori:'Leisure'},dflt:{kategori:'Leisure'},title:'Itinerary Series Leisure',sheet:'PRODUCT HIGHLIGHT',fields:[F('bulan','Bulan',{...sel(BL),list:1}),F('produk','Produk',{list:1,req:1}),F('tanggal','Tanggal',{list:1}),F('airline','Airline',{...cb('airline'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('maxDisc','Max Disc / pax',{type:'number'}),F('tipping','Tipping / Visa / Biaya lain',{type:'textarea'}),F('highlight','Highlight',{type:'textarea'}),F('status','Status',{...sel(['AVAILABLE','SOLD','CANCEL']),list:1}),F('itinerary','Itinerary (per hari)',{type:'textarea'}),F('gambar','Gambar / flyer',{type:'img',list:1})]},
+{id:'katalog',col:'productHighlight',fix:{kategori:'Leisure'},dflt:{kategori:'Leisure'},doc:1,seed:()=>{const x=rows('productHighlight').find(r=>r.catatan||r.inc||r.exc);return{prices:(x&&Array.isArray(x.prices)&&x.prices.length?x.prices:DEFPRICES).map(p=>({l:p.l,plus:!!p.plus})),...(x?{catatan:x.catatan,inc:x.inc,exc:x.exc}:{})}},title:'Itinerary Series Leisure',sheet:'PRODUCT HIGHLIGHT',fields:[F('kode','Kode tour',{list:1,sec:'Info tour'}),F('produk','Judul tour',{list:1,req:1}),F('rute','Rute (pisahkan dengan •)'),F('tglBerangkat','Tanggal hari ke-1',{type:'date',list:1}),F('pax','Total pax',{type:'number',list:1}),F('status','Status',{...sel(['AVAILABLE','SOLD','CANCEL']),list:1}),F('highlight','Highlight tour (satu poin per baris)',{type:'textarea'}),F('flights','Penerbangan',{type:'flights',sec:'Penerbangan'}),F('bagasi','Detail bagasi'),F('days','Itinerary per hari',{type:'days',sec:'Itinerary per hari'}),F('prices','Rincian biaya',{type:'prices',sec:'Rincian biaya'}),F('catatan','Catatan (satu poin per baris)',{type:'textarea',sec:'Ketentuan paket'}),F('inc','Harga sudah termasuk (satu poin per baris)',{type:'textarea'}),F('exc','Harga belum termasuk (satu poin per baris)',{type:'textarea'}),F('optt','Optional tour (satu poin per baris)',{type:'textarea'}),F('maxDisc','Max Disc / pax',{type:'number',sec:'Internal (tidak ikut dicetak)'}),F('tipping','Tipping / Visa / Biaya lain',{type:'textarea'})]},
 {id:'qtnI',col:'product',fix:{tipe:'Incentive'},title:'Quotation Incentive',sheet:'INCENTIVE – QUOTATION',fields:[F('client','Nama Client / Perusahaan',{list:1}),F('picClient','PIC Client'),F('produk','Nama Program',{list:1,req:1}),F('pic','PIC',{...cb('pic'),list:1}),F('totalSeat','Total Seat',{list:1}),F('specialReq','Special Req'),F('tanggal','Tanggal',{type:'date',list:1}),F('airline','Airline',{...cb('airline')}),F('flights','Flight Details',{type:'flights'}),F('landOperator','Land Operator',{...cb('landOperator'),list:1}),F('harga','Harga (IDR)',{type:'number',list:1}),F('progress','Progress',{...sel(['-','PROCESS','DONE']),list:1}),F('checklist','Checklist',{type:'check'})]},
 {id:'offering',title:'Offering / Penawaran',sheet:'OFFERING',fields:[F('client','Client',{list:1}),F('judul','Judul Penawaran',{list:1}),F('periode','Periode',{list:1}),F('pax','Jumlah Pax',{type:'number',list:1}),F('harga','Harga / pax (IDR)',{type:'number',list:1}),F('status','Status',{...sel(['Draft','Dikirim','Deal','Batal']),list:1}),F('deskripsi','Deskripsi / Highlight',{type:'textarea'}),F('gambar','Gambar penawaran',{type:'img',list:1})]},
 {id:'groups',title:'Monthly Report',sheet:'NEW OPERATION – REPORT',fields:[
@@ -99,7 +200,7 @@ const COLMENU={groups:'Monthly Report',push:'Push Selling',release:'Produk Relea
 function logLabel(c,d,id){d=d||{};if(c=='groups')return glab(d);if(c=='review'||c=='files')return(d.jenis?d.jenis+' · ':'')+glab(gById(d.grupId));if(c=='manifest'||c=='perl')return glab(gById(id));if(c=='tldone'||c=='master')return'';
  if(c=='push'||c=='release')return[d.destinasi,d.tanggal].filter(Boolean).join(' | ');return[d.tipe,d.produk||d.judul||d.paket||d.airline||d.noInvoice||d.destinasi||d.client].filter(Boolean).join(' · ')}
 function fieldLabel(c,k){if(k=='qt')return'Quotation';for(const s of S){if((s.col||s.id)!=c)continue;const f=s.fields.find(x=>x.k==k);if(f)return f.l}return k}
-function fieldValue(c,k,v){if(v===undefined||v===null||v==='')return'';if(typeof v=='string'&&v.startsWith('data:'))return'(file)';if(k=='grupId')return glab(gById(v));if(k=='flights'&&Array.isArray(v))return v.map(r=>[r.airline,r.no,r.sektor].filter(Boolean).join(' ')).filter(Boolean).join(' → ');if(typeof v=='boolean')return v?'Ya':'Tidak';if(typeof v=='object')return JSON.stringify(v).slice(0,140);return String(v).slice(0,140)}
+function fieldValue(c,k,v){if(v===undefined||v===null||v==='')return'';if(typeof v=='string'&&v.startsWith('data:'))return'(file)';if(k=='grupId')return glab(gById(v));if(k=='days'&&Array.isArray(v))return v.length+' hari';if(k=='prices'&&Array.isArray(v))return v.map(x=>[x.l,x.v].filter(Boolean).join(' ')).join('; ');if(k=='flights'&&Array.isArray(v))return v.map(r=>[r.airline,r.no,r.sektor].filter(Boolean).join(' ')).filter(Boolean).join(' → ');if(typeof v=='boolean')return v?'Ya':'Tidak';if(typeof v=='object')return JSON.stringify(v).slice(0,140);return String(v).slice(0,140)}
 
 // ================= LAYOUT / NAV =================
 const NAV=[['',['dashboard']],['PRODUCT',['qtnSU','qtnSL','katalogU','katalog']],['INCENTIVE',['qtnI','offering']],['DOCUMENT',['manifest','perlDok']],['REPORT',['groups','review','tlSchedule','seatBlock','budgetPlan']],['OUTPUT',['outGroup','outTL','outLO']],['FOLDER',['files']],['PENGATURAN',['master','users','logs','dataio']]];
@@ -130,8 +231,9 @@ function fmt(v,f){if(f.type=='check')return v?'✅':'⬜';if(v===undefined||v===
 function mod(s){const K=s.col||s.id,cols=s.fields.filter(f=>f.list),all=rows(K).filter(r=>!s.fix||Object.keys(s.fix).every(k=>(r[k]??(s.dflt&&s.dflt[k]))==s.fix[k])),
  R=all.filter(r=>!q||cols.some(c=>String(c.type=='group'?glab(gById(r[c.k])):r[c.k]??'').toLowerCase().includes(q.toLowerCase())));
  $('main').innerHTML=`<header><div><h2>${s.title}</h2><small>Template dari sheet: ${s.sheet} · ${all.length} data</small></div><button class="pri" id="add">+ Input baru</button></header><input class="search" id="q" placeholder="Cari…" value="${esc(q)}">`+
- tb([...cols.map(c=>c.l),''],R.slice(0,300).map(r=>`<tr>${cols.map(c=>`<td>${fmt(r[c.k],c)}</td>`).join('')}<td class="act">${K=='product'?`<a data-qt="${r.id}">Quotation</a>`:''}<a data-e="${r.id}">Ubah</a><a data-d="${r.id}" style="color:var(--s-can)">Hapus</a></td></tr>`))+(R.length>300?`<p>Menampilkan 300 dari ${R.length}. Pakai pencarian untuk mempersempit.</p>`:'');
- $('add').onclick=()=>form(s,{...(s.fix||{})});
+ tb([...cols.map(c=>c.l),''],R.slice(0,300).map(r=>`<tr>${cols.map(c=>`<td>${fmt(r[c.k],c)}</td>`).join('')}<td class="act">${K=='product'?`<a data-qt="${r.id}">Quotation</a>`:''}${s.doc?`<a data-pr="${r.id}">Cetak / PDF</a>`:''}<a data-e="${r.id}">Ubah</a><a data-d="${r.id}" style="color:var(--s-can)">Hapus</a></td></tr>`))+(R.length>300?`<p>Menampilkan 300 dari ${R.length}. Pakai pencarian untuk mempersempit.</p>`:'');
+ $('add').onclick=()=>form(s,{...(s.fix||{}),...(s.seed?s.seed():{})});
+ $('main').querySelectorAll('[data-pr]').forEach(a=>a.onclick=()=>itinPreview(rows(K).find(r=>r.id==a.dataset.pr)));
  $('q').oninput=e=>{q=e.target.value;mod(s);const i=$('q');i.focus();i.setSelectionRange(q.length,q.length)};
  $('main').querySelectorAll('[data-e]').forEach(a=>a.onclick=()=>form(s,rows(K).find(r=>r.id==a.dataset.e)));
  $('main').querySelectorAll('[data-qt]').forEach(a=>a.onclick=()=>quot(s,rows(K).find(r=>r.id==a.dataset.qt)));
@@ -149,22 +251,25 @@ function inp(f,v){v=v??'';const nm=`name="${f.k}"`;
  if(f.type=='img'||f.type=='file')return`${v?(f.type=='img'?(safeSrc(v,1)?`<img src="${safeSrc(v,1)}" style="max-height:90px;align-self:flex-start">`:''):'📎 '+esc(f._n||'file tersimpan')):''}<input type="file" ${nm} ${f.type=='img'?'accept="image/*"':'accept="application/pdf,image/*"'}><span style="font-size:.75rem;color:var(--mute)">${f.type=='img'?'Gambar otomatis dikecilkan':'Maks ±650 KB'}</span>`;
  if(f.type=='date')return dtIn(nm,v,0,f.req);
  if(f.type=='flights')return flBox(f,v);
+ if(f.type=='days')return dayBox(f,v);
+ if(f.type=='prices')return priceBox(f,v);
  return`<input ${nm} type="${f.type||'text'}" value="${esc(v)}" ${f.req?'required':''}>`}
 function shrink(file){return new Promise(res=>{const R=new FileReader();R.onload=()=>{if(!file.type.startsWith('image/'))return res(R.result);const im=new Image();im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=()=>res(R.result);im.src=R.result};R.readAsDataURL(file)})}
 function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON.stringify(init));
- $('modal').innerHTML=`<div class="modal"><form id="f"><h3>${init.id?'Ubah':'Input'} ${s.title}</h3><div class="grid">${s.fields.map(f=>(f.sec?`<div class="sech">${f.sec}</div>`:'')+(f.type=='flights'?`<div class="wide fld">${f.l}${inp({...f,_old:init.flight},init[f.k])}</div>`:`<label class="${f.type=='textarea'||f.type=='img'?'wide':''}">${f.l}${f.req?' *':''}${inp(f.type=='file'?{...f,_n:init[f.k+'_n']}:f,init[f.k])}</label>`)).join('')}</div><div class="btns"><button type="button" id="x">Batal</button><button class="pri">Simpan</button></div></form></div>`;
+ $('modal').innerHTML=`<div class="modal"><form id="f"><h3>${init.id?'Ubah':'Input'} ${s.title}</h3><div class="grid">${s.fields.map(f=>(f.sec?`<div class="sech">${f.sec}</div>`:'')+(f.type=='flights'||f.type=='days'||f.type=='prices'?`<div class="wide fld">${f.l}${inp({...f,_old:f.type=='days'?init.itinerary:init.flight},init[f.k])}</div>`:`<label class="${f.type=='textarea'||f.type=='img'?'wide':''}">${f.l}${f.req?' *':''}${inp(f.type=='file'?{...f,_n:init[f.k+'_n']}:f,init[f.k])}</label>`)).join('')}</div><div class="btns"><button type="button" id="x">Batal</button><button class="pri">Simpan</button></div></form></div>`;
  $('f').querySelectorAll('[data-combo]').forEach(el=>el.onchange=()=>{const t=el.nextElementSibling;t.style.display=el.value=='__new'?'':'none';if(el.value=='__new')t.focus()});
- bindDates($('f'));bindFlights($('f'));
+ bindDates($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
  if(K=='groups'){const E0=$('f').elements;if(E0.tglBerangkat&&E0.tahun&&E0.bulan)E0.tglBerangkat.addEventListener('change',()=>{const d=dOf(E0.tglBerangkat.value);if(!d)return;E0.tahun.value=d.getFullYear();E0.bulan.value=BL[d.getMonth()]})}
  $('x').onclick=()=>$('modal').innerHTML='';
  $('f').onsubmit=async e=>{e.preventDefault();const E=e.target.elements,d={...init};
   for(const f of s.fields){const el=E[f.k];
    if(f.type=='img'||f.type=='file'){const fl=el.files[0];if(fl){if(f.type=='file'&&fl.size>6.5e5){toast('File terlalu besar (maks ±650 KB)',1);continue}const du=await shrink(fl);if(du.length>9e5){toast('File terlalu besar (maks ±650 KB)',1);continue}d[f.k]=du;d[f.k+'_n']=fl.name}}
    else if(f.type=='check'){if(el.checked!==!!o0[f.k])d[f.k]=el.checked}
-   else if(f.type=='flights'){let a=[];try{a=JSON.parse(el.value||'[]')}catch(e){}if(JSON.stringify(a)==JSON.stringify(o0[f.k]||[]))continue;d[f.k]=a}
+   else if(f.type=='flights'||f.type=='days'||f.type=='prices'){let a=[];try{a=JSON.parse(el.value||'[]')}catch(e){}if(JSON.stringify(a)==JSON.stringify(o0[f.k]||[]))continue;d[f.k]=a}
    else if(f.type=='combo'){let v=el.value;if(v=='__new'){v=up(E[f.k+'__new'].value);addMaster(f.m,v)}if(String(v)===String(o0[f.k]??''))continue;d[f.k]=v}
    else{const nv=f.type=='number'&&el.value!==''?Number(el.value):el.value;if(String(nv)===String(o0[f.k]??''))continue;d[f.k]=nv}}
   if(K=='groups'&&!d.tglBerangkat){const t=parseStart(d.periode);if(t)d.tglBerangkat=t}
+  if(JSON.stringify(d).length>9.5e5){toast('Ukuran data terlalu besar (lebih dari 950 KB). Hapus atau kurangi beberapa foto hari.',1);return}
   if(d.id&&!rows(K).some(r=>r.id==d.id)){toast('Data ini sudah dihapus oleh user lain, perubahan TIDAK disimpan. Klik Batal lalu cek daftar.',1);return}
   if(d.id)DB[K]=rows(K).map(r=>r.id==d.id?d:r);else addRow(K,d);
   if(save()){$('modal').innerHTML='';toast('Tersimpan ✓')}after?after():render()}}
