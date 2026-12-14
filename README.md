@@ -6,6 +6,7 @@ Sistem internal tim Operation PT. Wisata Halal Indonesia — web statis (HTML/JS
 - Role: **Super Admin** (kelola user, log aktivitas, impor/ekspor) dan **Staff**
 - **Log aktivitas**: siapa mengubah apa, kapan, nilai sebelum → sesudah (hanya bisa ditambah, tidak bisa diubah/dihapus)
 - Tidak ada build step: isi folder `public/` langsung disajikan
+- **Itinerary Series Leisure**: isi kode tour, penerbangan, tabel per hari (program, makan, hotel, transport), rincian biaya, dan ketentuan, lalu klik **Cetak / PDF** untuk dokumen berkop WHI. Gambar kop ada di `public/img/kop-header.png` dan `public/img/kop-footer.png` (ganti file ini untuk mengubah kop).
 
 ```
 public/            situs (index.html, js/app.js, js/main.js, js/config.js)
@@ -66,4 +67,5 @@ Firestore → Rules → Rules Playground. Contoh yang harus **ditolak**: `get /g
 - **Edit bersamaan**: penyimpanan per kolom (field). Jika dua orang mengubah *kolom yang sama* di data yang sama, yang terakhir menyimpan yang menang.
 - **Lampiran** (gambar/PDF) disimpan di dalam dokumen, batas ±650 KB per file (gambar otomatis dikecilkan). Untuk lampiran besar nanti perlu Firebase Storage (butuh paket Blaze).
 - **Kuota gratis Firebase (Spark)** cukup untuk tim kecil: tiap kali halaman dibuka membaca ±1.100 dokumen (50.000 baca/hari gratis).
+- **Dokumen itinerary**: tanggal tiap hari, rentang tanggal, dan jumlah hari dihitung otomatis dari *Tanggal hari ke-1*. Tidak ada foto, jadi ukuran dokumen kecil.
 - Domain `fonts.googleapis.com` dipakai untuk font; bila diblokir, tampilan memakai font sistem.
