@@ -497,9 +497,17 @@ function agg(t,k,sk,pk,mk){const m={};rows('review').forEach(r=>{const nm=r[k]||
 
 // ================= MASTER DATA =================
 let MT='destinasi';
-function usage(m,v){return MK[m][1].reduce((a,[c,k])=>a+rows(c).filter(r=>r[k]==v).length,0)}
+const FLC=['product','productHighlight'];
+function usage(m,v){let n=MK[m][1].reduce((a,[c,k])=>a+rows(c).filter(r=>r[k]==v).length,0);
+ if(m=='airline')FLC.forEach(c=>rows(c).forEach(r=>(Array.isArray(r.flights)?r.flights:[]).forEach(f=>{if(f&&f.airline==v)n++})));
+ if(m=='landOperator')rows('product').forEach(r=>{const c=r.qt&&r.qt.cols;if(Array.isArray(c))c.forEach(x=>{if(x==v)n++})});
+ if(m=='perlengkapan')Object.values(DB.perl||{}).forEach(o=>{if(o&&o[v])n++});
+ if(m=='dokumen')Object.values(DB.manifest||{}).forEach(M=>(M||[]).forEach(p=>{if(p&&p.dok&&p.dok[v])n++}));
+ return n}
 function renameMaster(m,from,to){to=m=='perlengkapan'||m=='dokumen'?String(to).trim():up(to);if(!to||to==from)return;const L=DB.master[m];
  MK[m][1].forEach(([c,k])=>rows(c).forEach(r=>{if(r[k]==from)r[k]=to}));
+ if(m=='airline')FLC.forEach(c=>rows(c).forEach(r=>(Array.isArray(r.flights)?r.flights:[]).forEach(f=>{if(f&&f.airline==from)f.airline=to})));
+ if(m=='landOperator')rows('product').forEach(r=>{const c=r.qt&&r.qt.cols;if(!Array.isArray(c)||!c.includes(from))return;const keep=r.aprHash&&qhash(r.qt)==r.aprHash;r.qt.cols=c.map(x=>x==from?to:x);if(keep)r.aprHash=qhash(r.qt)});
  if(m=='perlengkapan')Object.values(DB.perl).forEach(o=>{if(from in o){o[to]=o[to]||o[from];delete o[from]}});
  if(m=='dokumen')Object.values(DB.manifest).forEach(M=>M.forEach(p=>{if(p.dok&&from in p.dok){p.dok[to]=p.dok[to]||p.dok[from];delete p.dok[from]}}));
  DB.master[m]=[...new Set(L.map(x=>x==from?to:x))];if(m!='perlengkapan'&&m!='dokumen')DB.master[m].sort()}
@@ -507,12 +515,12 @@ function master(){const L=DB.master[MT]||[],ord=MT=='perlengkapan'||MT=='dokumen
  $('main').innerHTML=`<header><div><h2>Master Data</h2><small>Sumber pilihan dropdown di semua form · ganti nama otomatis memperbarui semua data</small></div></header><div class="tabs">${Object.entries(MK).map(([k,[l]])=>`<button data-mt="${k}" class="${k==MT?'pri':''}">${l} (${(DB.master[k]||[]).length})</button>`).join('')}</div>
  <div class="note">${ord?'Item ini dipakai sebagai ceklis di menu Perlengkapan & Dokumen.':'Tip: gabungkan nama ganda (mis. "UST SURYA" dan "USTADZ SURYA") dengan <b>Ganti nama</b> salah satunya menjadi nama yang lain.'}</div>
  <div style="display:flex;gap:8px;max-width:560px;margin-bottom:12px"><input id="mnew" placeholder="Tambah ${MK[MT][0].toLowerCase()} baru"><button class="pri" id="madd">Tambah</button></div>`+
- tb(['Nama',ord?'':'Dipakai di data',''],L.map((v,i)=>`<tr><td><b>${esc(v)}</b></td><td>${ord?'':usage(MT,v)}</td><td class="act"><a data-rn="${i}">Ganti nama</a><a data-rm="${i}" style="color:var(--s-can)">Hapus dari daftar</a></td></tr>`));
+ tb(['Nama','Dipakai di data',''],L.map((v,i)=>`<tr><td><b>${esc(v)}</b></td><td>${usage(MT,v)}</td><td class="act"><a data-rn="${i}">Ganti nama</a><a data-rm="${i}" style="color:var(--s-can)">Hapus dari daftar</a></td></tr>`));
  $('main').querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{MT=b.dataset.mt;render()});
  $('madd').onclick=()=>{const v=$('mnew').value;if(!v.trim())return;addMaster(MT,ord?v.trim():up(v));if(ord){DB.master[MT]=[...new Set(DB.master[MT])]}save();render()};
  $('mnew').onkeydown=e=>{if(e.key=='Enter')$('madd').click()};
  $('main').querySelectorAll('[data-rn]').forEach(a=>a.onclick=()=>{const from=L[a.dataset.rn],to=prompt('Ganti nama "'+from+'" menjadi:',from);if(to!=null){renameMaster(MT,from,to);save();toast('Nama diperbarui di semua data ✓');render()}});
- $('main').querySelectorAll('[data-rm]').forEach(a=>a.onclick=()=>{const v=L[a.dataset.rm],u=ord?0:usage(MT,v);confirmBox(`Hapus "${v}" dari daftar pilihan?${u?` (Data lama yang memakai nama ini tetap tersimpan.)`:''}`,'Hapus',()=>{DB.master[MT]=L.filter(x=>x!=v);save();render()})})}
+ $('main').querySelectorAll('[data-rm]').forEach(a=>a.onclick=()=>{const v=L[a.dataset.rm],u=usage(MT,v);if(u){toast(`Tidak bisa dihapus: "${v}" sudah dipakai di ${u} data. Ganti nama atau ubah datanya dulu.`,1);return}confirmBox(`Hapus "${v}" dari daftar pilihan?`,'Hapus',()=>{if(usage(MT,v)){toast('Tidak bisa dihapus: baru saja dipakai di data lain',1);return}DB.master[MT]=(DB.master[MT]||[]).filter(x=>x!=v);save();render()})})}
 
 // ================= KELOLA USER / LOG / IMPOR-EKSPOR (Super Admin) =================
 const fts=ms=>{if(!ms)return'–';const d=new Date(ms);return d.getDate()+' '+BL[d.getMonth()].slice(0,3)+' '+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
