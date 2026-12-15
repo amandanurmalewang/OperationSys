@@ -250,7 +250,7 @@ function inp(f,v){v=v??'';const nm=`name="${f.k}"`;
  if(f.type=='textarea')return`<textarea rows="3" ${nm}>${esc(v)}</textarea>`;
  if(f.type=='check')return`<input type="checkbox" ${nm} ${v?'checked':''}>`;
  if(f.type=='img'||f.type=='file')return`${v?(f.type=='img'?(safeSrc(v,1)?`<img src="${safeSrc(v,1)}" style="max-height:90px;align-self:flex-start">`:''):'📎 '+esc(f._n||'file tersimpan')):''}<input type="file" ${nm} ${f.type=='img'?'accept="image/*"':'accept="application/pdf,image/*"'}><span style="font-size:.75rem;color:var(--mute)">${f.type=='img'?'Gambar otomatis dikecilkan':'Maks ±650 KB'}</span>`;
- if(f.seat)return`<input ${nm} type="text" inputmode="numeric" autocomplete="off" class="seatin" placeholder="mis. 21+2" value="${esc(v)}">`;
+ if(f.seat){const a=String(v==null?'':v).split('+');return`<div class="seatw"><input class="sin" data-s="0" inputmode="numeric" autocomplete="off" placeholder="Seat" value="${esc((a[0]||'').replace(/\D/g,''))}"><b>+</b><input class="sin" data-s="1" inputmode="numeric" autocomplete="off" placeholder="TL" value="${esc((a[1]||'').replace(/\D/g,''))}"><input type="hidden" ${nm} value="${esc(v)}"></div>`}
  if(f.type=='date')return dtIn(nm,v,0,f.req);
  if(f.type=='flights')return flBox(f,v);
  if(f.type=='days')return dayBox(f,v);
@@ -260,7 +260,7 @@ function shrink(file){return new Promise(res=>{const R=new FileReader();R.onload
 function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON.stringify(init));
  $('modal').innerHTML=`<div class="modal"><form id="f"><h3>${init.id?'Ubah':'Input'} ${s.title}</h3><div class="grid">${s.fields.map(f=>(f.sec?`<div class="sech">${f.sec}</div>`:'')+(f.type=='flights'||f.type=='days'||f.type=='prices'?`<div class="wide fld">${f.l}${inp({...f,_old:f.type=='days'?init.itinerary:init.flight},init[f.k])}</div>`:`<label class="${f.type=='textarea'||f.type=='img'?'wide':''}${f.brk?' brk':''}">${f.l}${f.req?' *':''}${inp(f.type=='file'?{...f,_n:init[f.k+'_n']}:f,init[f.k])}</label>`)).join('')}</div><div class="btns"><button type="button" id="x">Batal</button><button class="pri">Simpan</button></div></form></div>`;
  $('f').querySelectorAll('[data-combo]').forEach(el=>el.onchange=()=>{const t=el.nextElementSibling;t.style.display=el.value=='__new'?'':'none';if(el.value=='__new')t.focus()});
- bindDates($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
+ bindDates($('f'));bindSeats($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
  if(K=='groups'){const E0=$('f').elements;if(E0.tglBerangkat&&E0.tahun&&E0.bulan)E0.tglBerangkat.addEventListener('change',()=>{const d=dOf(E0.tglBerangkat.value);if(!d)return;E0.tahun.value=d.getFullYear();E0.bulan.value=BL[d.getMonth()]})}
  $('x').onclick=()=>$('modal').innerHTML='';
  $('f').onsubmit=async e=>{e.preventDefault();const E=e.target.elements,d={...init};
@@ -285,7 +285,7 @@ const nIn=(attrs,v,cls)=>`<input type="text" inputmode="decimal" autocomplete="o
 document.addEventListener('input',e=>{const el=e.target;if(!el||!el.classList||!el.classList.contains('nm'))return;const raw=el.value,pos=el.selectionStart==null?raw.length:el.selectionStart,left=raw.slice(0,pos).replace(/[^0-9,]/g,'').length;
  let c=raw.replace(/[^0-9,]/g,'');const i=c.indexOf(',');if(i>=0)c=c.slice(0,i+1)+c.slice(i+1).replace(/,/g,'');const a=c.split(',');a[0]=a[0].replace(/^0+(?=\d)/,'').replace(/\B(?=(\d{3})+(?!\d))/g,'.');const out=a.length>1?a[0]+','+a[1]:a[0];
  if(out!==raw){el.value=out;let n=0,k=0;while(k<out.length&&n<left){if(/[0-9,]/.test(out[k]))n++;k++}try{el.setSelectionRange(k,k)}catch(_){}}},true);
-document.addEventListener('input',e=>{const el=e.target;if(!el||!el.classList||!el.classList.contains('seatin'))return;const a=el.value.replace(/[^0-9+]/g,'').split('+'),v=a[0]+(a.length>1?'+'+a[1]:'');if(v!==el.value)el.value=v},true);
+const bindSeats=r=>r.querySelectorAll('.seatw').forEach(w=>{const [a,b]=w.querySelectorAll('.sin'),h=w.querySelector('input[type=hidden]'),sync=()=>{a.value=a.value.replace(/\D/g,'');b.value=b.value.replace(/\D/g,'');h.value=(a.value||b.value)?(a.value||'0')+(b.value?'+'+b.value:''):''};a.oninput=sync;b.oninput=sync});
 document.addEventListener('wheel',e=>{const el=document.activeElement;if(el&&el.tagName=='INPUT'&&(el.type=='number'||(el.classList&&el.classList.contains('nm')))&&el===e.target)el.blur()},{passive:true,capture:true});
 const KURS_DEF={USD:16500,SAR:4400,JPY:110,SGD:12500,GBP:21500,EUR:19000};
 const qp=(Q,j)=>+((Q.paxs&&Q.paxs[j]!=null)?Q.paxs[j]:Q.pax)||0;
