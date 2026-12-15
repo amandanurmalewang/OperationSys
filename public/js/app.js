@@ -227,7 +227,7 @@ function side(){NAV.forEach(([g,ids])=>{if(g&&ids.includes(cur)&&OPEN[g]===undef
  $('side').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(b.dataset.m));
  $('side').querySelectorAll('[data-g]').forEach(h=>h.onclick=()=>{OPEN[h.dataset.g]=!OPEN[h.dataset.g];side()});
  $('lo').onclick=()=>window.FBX.logout()}
-function go(id){if(SUPERONLY.includes(id)&&!isSuper())return;cur=id;q='';gsel='';render();window.scrollTo(0,0)}
+function go(id){if(SUPERONLY.includes(id)&&!isSuper())return;cur=id;q='';gsel='';render();try{if(matchMedia('(max-width:700px)').matches)document.body.classList.add('hs')}catch(e){}window.scrollTo(0,0)}
 function render(){QCUR=null;side();(PAGES[cur]||(()=>mod(SS(cur))))()}
 const tb=(h,r,f='')=>`<div class="tbl"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.join('')||`<tr><td colspan="${h.length}" style="color:var(--mute)">Belum ada data</td></tr>`}${f}</tbody></table></div>`;
 const pc=v=>v==null?'–':`<b style="color:${v>=90?'var(--s-mat)':v<50?'var(--s-can)':'inherit'}">${v}%</b>`;
@@ -539,8 +539,16 @@ function dataio(){$('main').innerHTML=`<header><div><h2>Impor / Ekspor Data</h2>
 
 // ================= START =================
 const PAGES={dashboard:dash,groups:monthRep,review:afterTrip,manifest,perlDok,outGroup,outTL:()=>agg('Tour Leader Report','tourLeader','skorTL','plusTL','minusTL'),outLO:()=>agg('Land Operator Report','landOperator','skorLO','plusLO','minusLO'),master,users,logs,dataio};
-try{if(localStorage.getItem('whi-hs')==='1')document.body.classList.add('hs')}catch(e){}
-$('navtg').onclick=()=>{const h=document.body.classList.toggle('hs');try{localStorage.setItem('whi-hs',h?'1':'0')}catch(e){}};
+const MOB=()=>{try{return matchMedia('(max-width:700px)').matches}catch(e){return false}};
+if(MOB())document.body.classList.add('hs');else try{if(localStorage.getItem('whi-hs')==='1')document.body.classList.add('hs')}catch(e){}
+$('navtg').onclick=()=>{const h=document.body.classList.toggle('hs');if(!MOB())try{localStorage.setItem('whi-hs',h?'1':'0')}catch(e){}};
+$('main').addEventListener('click',()=>{if(MOB())document.body.classList.add('hs')},true);
+/* tabel baca-saja jadi kartu di HP: beri label kolom pada tiap sel */
+function cardTbl(root){(root||document).querySelectorAll('.tbl>table').forEach(tb=>{if(tb.dataset.cd)return;const th=[...tb.querySelectorAll('thead th')];if(!th.length||tb.querySelector('tbody input,tbody select,tbody textarea'))return;
+ tb.dataset.cd='1';tb.classList.add('cd');tb.parentElement.classList.add('cdw');const L=th.map(x=>x.textContent.trim());
+ tb.querySelectorAll('tbody tr').forEach(tr=>{let i=0;[...tr.children].forEach(td=>{if(td.colSpan>1){td.setAttribute('data-label','');i+=td.colSpan;return}td.setAttribute('data-label',td.classList.contains('act')?'':(L[i]||''));i++})})})}
+try{const mo=new MutationObserver(()=>{if(MOB())cardTbl($('main'))});mo.observe($('main'),{childList:true,subtree:true});
+ const mo2=new MutationObserver(()=>{if(MOB())cardTbl($('modal'))});mo2.observe($('modal'),{childList:true,subtree:true})}catch(e){}
 window.APP={DB,ARR,get ME(){return ME},setMe(m){ME=m},sort:sortCol,label:logLabel,flabel:fieldLabel,fvalue:fieldValue,menu:COLMENU,
  start(){ensure(DB);ARR.forEach(sortCol);started=true;save();render()},
  refresh(){if(!started)return;if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
