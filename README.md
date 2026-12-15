@@ -3,7 +3,7 @@
 Sistem internal tim Operation PT. Wisata Halal Indonesia — web statis (HTML/JS) dengan **Firebase** (Login + Firestore) dan di-host di **Vercel**.
 
 - Login hanya lewat Google, hanya untuk email yang didaftarkan Super Admin
-- Role: **Super Admin** (kelola user, log aktivitas, impor/ekspor) dan **Staff**
+- Role: **Super Admin** (kelola user, log aktivitas, impor/ekspor), **Owner** (Bapak: approve quotation) dan **Staff**
 - **Log aktivitas**: siapa mengubah apa, kapan, nilai sebelum → sesudah (hanya bisa ditambah, tidak bisa diubah/dihapus)
 - Tidak ada build step: isi folder `public/` langsung disajikan
 - **Itinerary Series Leisure**: isi kode tour, penerbangan, tabel per hari (program, makan, hotel, transport), rincian biaya, dan ketentuan, lalu klik **Cetak / PDF** untuk dokumen berkop WHI. Gambar kop ada di `public/img/kop-header.png` dan `public/img/kop-footer.png` (ganti file ini untuk mengubah kop).
@@ -58,6 +58,10 @@ git push -u origin main
 | Mengubah / menghapus log | ❌ | ❌ |
 
 Super Admin utama ditentukan di **dua tempat** yang harus sama: `public/js/config.js` (`SUPER_EMAIL`) dan fungsi `isRoot()` di `firestore.rules`. Super Admin tambahan bisa dibuat dari menu Kelola User (role *Super Admin*).
+
+## Approval Owner pada Quotation
+Semua Quotation (Series dan Incentive, Umroh dan Leisure) punya kotak **Approval Owner**. Alurnya: tim klik **Ajukan ke Owner** (status Diajukan) → Owner membuka Dashboard › Menunggu Approval → **Approve** (nama dan tanggal-jam terisi otomatis, status Released) atau **Revisi** + catatan (kembali ke Draft). Kalau angka quotation diubah setelah diajukan atau disetujui, approval otomatis dihapus dan harus diajukan ulang.
+Owner didaftarkan di Kelola User dengan role **Owner**. Super Admin utama juga boleh approve sebagai cadangan. Aturan di `firestore.rules` memastikan hanya Owner yang bisa menulis keputusan approval; staff hanya bisa mengajukan. **Setelah mengganti `firestore.rules`, klik Publish di Firebase Console.**
 
 ## Uji rules (Rules Playground)
 Firestore → Rules → Rules Playground. Contoh yang harus **ditolak**: `get /groups/x` tanpa autentikasi; `get /groups/x` dengan email yang tidak ada di koleksi `allowed`; `list /logs` oleh Staff; `update /logs/x` oleh siapa pun. Yang harus **diizinkan**: `get /groups/x` oleh email di `allowed` dengan `active: true` dan `email_verified: true`.
