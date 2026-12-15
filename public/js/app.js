@@ -190,6 +190,8 @@ const S=[
 {id:'push',title:'Push Selling',sheet:'PUSH SELLING',fields:[F('tahun','Tahun',{type:'number'}),F('bulan','Bulan report',sel(BL)),F('destinasi','Destinasi',{...cb('destinasi'),req:1}),F('tanggal','Tanggal'),F('airline','Airline',cb('airline')),F('status','Status',{type:'status'}),F('urgent','Urgent',{type:'check'}),F('blockSeat','Block Seat',{type:'number'}),F('actualSeat','Actual Seat',{type:'number'}),F('tlOp','Timelimit OP',{type:'date'}),F('tlDoc','Timelimit Dokumen',{type:'date'}),F('catatan','Catatan',{type:'textarea'})]},
 {id:'release',title:'Produk Release',sheet:'PRODUK RELEASE',fields:[F('tahun','Tahun',{type:'number'}),F('bulan','Bulan report',sel(BL)),F('destinasi','Destinasi',{...cb('destinasi'),req:1}),F('tanggal','Tanggal'),F('cs','CS',cb('cs')),F('status','Status',{type:'status'}),F('grupId','Grup terkait',{type:'group'}),F('kategori','Kategori',sel(['Leisure','Incentive'])),F('detail','Detail',sel(['Release','Flyer','Itinerary','Quotation','WHISys','Cancel'])),F('harga','Harga Release',{type:'number'}),F('catatan','Catatan',{type:'textarea'})]}];
 const SS=id=>S.find(s=>s.id==id);
+/* Itinerary Series Umroh memakai template yang sama dengan Leisure (hanya kategori berbeda) */
+{const i=S.findIndex(s=>s.id=='katalogU'),k=S.find(s=>s.id=='katalog');if(i>=0&&k)S[i]={...k,id:'katalogU',fix:{kategori:'Umroh'},dflt:{kategori:'Umroh'},title:'Itinerary Series Umroh'}}
 
 // ================= DATABASE (disinkronkan ke Firestore oleh main.js) =================
 const ARR=['groups','push','release','product','productHighlight','offering','review','files','tlSchedule','seatBlock','budgetPlan'];
@@ -271,10 +273,24 @@ function inp(f,v){v=v??'';const nm=`name="${f.k}"`;
  if(f.type=='prices')return priceBox(f,v);
  if(f.type=='number'&&f.k!='tahun')return nIn(nm+(f.req?' required':''),v);return`<input ${nm} type="${f.type||'text'}" value="${esc(v)}" ${f.req?'required':''}>`}
 function shrink(file){return new Promise(res=>{const R=new FileReader();R.onload=()=>{if(!file.type.startsWith('image/'))return res(R.result);const im=new Image();im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=()=>res(R.result);im.src=R.result};R.readAsDataURL(file)})}
+/* ambil data dari Quotation: produk, tanggal, pax, penerbangan, jumlah hari */
+function qImport(s){const f=$('f'),g=f.querySelector('.grid'),L=rows('product').filter(p=>p.tipe=='Series'&&(p.kategori||'Leisure')==s.fix.kategori).sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
+ g.insertAdjacentHTML('afterbegin',`<label class="wide">Ambil data dari Quotation (opsional)<select id="qimp"><option value="">${L.length?'— pilih quotation —':'(belum ada quotation untuk kategori ini)'}</option>${L.map(p=>`<option value="${p.id}">${esc(p.produk||'(tanpa nama)')} · ${esc(fdate(p.tanggal)||'tgl ?')}</option>`).join('')}</select></label>`);
+ $('qimp').onchange=e=>{const p=L.find(x=>x.id==e.target.value);if(!p)return;const E=f.elements,fire=el=>['input','change'].forEach(v=>el.dispatchEvent(new Event(v,{bubbles:true})));
+  E.produk.value=p.produk||'';
+  if(p.tanggal){const w=E.tglBerangkat.closest('.dtw'),x=w.querySelector('.dtx');x.value=i2d(p.tanggal);fire(x)}
+  const pax=parseInt(p.totalSeat);if(pax&&E.pax){E.pax.value=pax;if(E.pax.classList.contains('nm'))E.pax.value=fmtN(pax)}
+  const fl=(Array.isArray(p.flights)?p.flights:[]).filter(Boolean);
+  if(fl.length){const b=f.querySelector('[data-fl]'),tb=b.querySelector('tbody');tb.innerHTML=fl.map((r,i)=>flRow(r,i)).join('');bindDates(b);fire(tb.rows[0].querySelector('select,input'))}
+  const a=dOf(p.tanggal),z=dOf(p.tglPulang),n=a&&z?Math.round((z-a)/864e5)+1:0,db=f.querySelector('[data-dy]');
+  if(n>0&&n<=60&&db){const tb=db.querySelector('tbody'),cur=[...tb.rows].filter(r=>r.querySelector('.dt').value.trim()||r.querySelector('.dl').value.trim()).length;
+   if(!cur){tb.innerHTML=Array.from({length:n},(_,i)=>dayRow({},i)).join('');fire(tb.rows[0].querySelector('input'))}}
+  toast('Data quotation diisi ke form — lengkapi sisanya')}}
 function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON.stringify(init));
  $('modal').innerHTML=`<div class="modal"><form id="f"><h3>${init.id?'Ubah':'Input'} ${s.title}</h3><div class="grid">${s.fields.filter(f=>!f.ro).map(f=>(f.sec?`<div class="sech">${f.sec}</div>`:'')+(f.type=='flights'||f.type=='days'||f.type=='prices'?`<div class="wide fld">${f.l}${inp({...f,_old:f.type=='days'?init.itinerary:init.flight},init[f.k])}</div>`:`<label class="${f.type=='textarea'||f.type=='img'?'wide':''}${f.brk?' brk':''}">${f.l}${f.req?' *':''}${inp(f.type=='file'?{...f,_n:init[f.k+'_n']}:f,init[f.k])}</label>`)).join('')}</div><div class="btns">${K=='product'?`<button type="button" id="x" class="ico" title="Batal">${ic('x')}</button><button class="pri bi">${ic('check')}Simpan</button>`:'<button type="button" id="x">Batal</button><button class="pri">Simpan</button>'}</div></form></div>`;
  $('f').querySelectorAll('[data-combo]').forEach(el=>el.onchange=()=>{const t=el.nextElementSibling;t.style.display=el.value=='__new'?'':'none';if(el.value=='__new')t.focus()});
  bindDates($('f'));bindSeats($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
+  if(K=='productHighlight'&&!init.id&&s.fix&&s.fix.kategori)qImport(s);
  if(K=='groups'){const E0=$('f').elements;if(E0.tglBerangkat&&E0.tahun&&E0.bulan)E0.tglBerangkat.addEventListener('change',()=>{const d=dOf(E0.tglBerangkat.value);if(!d)return;E0.tahun.value=d.getFullYear();E0.bulan.value=BL[d.getMonth()]})}
  $('x').onclick=()=>$('modal').innerHTML='';
  $('f').onsubmit=async e=>{e.preventDefault();const E=e.target.elements,d={...init};
