@@ -56,11 +56,12 @@ function bindDays(root){root.querySelectorAll('[data-dy]').forEach(b=>{if(b._b)r
  q(b,'[data-dadd]').onclick=()=>{tb.insertAdjacentHTML('beforeend',dayRow({},tb.rows.length));sync()};
  b.addEventListener('click',e=>{const x=e.target.closest('.dx'),y=e.target.closest('.dsm');if(x){x.closest('tr').remove();sync()}if(y){const r=y.closest('tr'),p=r.previousElementSibling;if(p){q(r,'.hs').value=q(p,'.hs').value;q(r,'.hc').value=q(p,'.hc').value;q(r,'.hn2').value=q(p,'.hn2').value;sync()}}})})}
 // rincian biaya: daftar bebas (keterangan + nominal)
-const prRow=p=>{p=p||{};return`<tr><td><input class="pl" value="${esc(p.l||'')}" placeholder="mis. HARGA PAKET"></td><td>${nIn('placeholder="Nominal per pax (IDR)"',p.v,'pv')}</td><td style="text-align:center"><label class="ck"><input type="checkbox" class="pp" ${p.plus?'checked':''}> tambahan (+)</label></td><td class="act"><a class="px">Hapus</a></td></tr>`};
-const priceBox=(f,v)=>{const a=Array.isArray(v)&&v.length?v:[{}];return`<div class="prb" data-pb><div class="tbl" style="margin:0"><table class="ft"><thead><tr><th>Keterangan</th><th>Nominal per pax (IDR)</th><th>Tanda +</th><th>Opsi</th></tr></thead><tbody>${a.map(p=>prRow(p)).join('')}</tbody></table></div><div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="sm" data-padd>+ Tambah Baris Biaya</button><small style="color:var(--mute)">Baris tanpa nominal tidak ikut dicetak.</small></div><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(Array.isArray(v)?v:[]))}"></div>`};
+const PWH=[['atas','Harga atas'],['belum','Belum termasuk'],['opsional','Optional']];
+const prRow=p=>{p=p||{};const w=p.where||'atas';return`<tr data-src="${esc(p.src||'')}"><td><input class="pl" value="${esc(p.l||'')}" placeholder="mis. HARGA PAKET">${p.src?'<small class="psrc">dari Quotation</small>':''}</td><td>${nIn('placeholder="Nominal per pax (IDR)"',p.v,'pv')}</td><td><select class="pw" title="Tampil di mana pada hasil cetak">${PWH.map(([k,l])=>`<option value="${k}" ${w==k?'selected':''}>${l}</option>`).join('')}</select></td><td style="text-align:center"><label class="ck"><input type="checkbox" class="pp" ${p.plus?'checked':''}> tambahan (+)</label></td><td class="act"><a class="px">Hapus</a></td></tr>`};
+const priceBox=(f,v)=>{const a=Array.isArray(v)&&v.length?v:[{}];return`<div class="prb" data-pb><div class="tbl" style="margin:0"><table class="ft"><thead><tr><th>Keterangan</th><th>Nominal per pax (IDR)</th><th>Tampil di</th><th>Tanda +</th><th>Opsi</th></tr></thead><tbody>${a.map(p=>prRow(p)).join('')}</tbody></table></div><div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="sm" data-padd>+ Tambah Baris Biaya</button><small style="color:var(--mute)">Baris tanpa nominal tidak ikut dicetak.</small></div><input type="hidden" name="${f.k}" value="${esc(JSON.stringify(Array.isArray(v)?v:[]))}"></div>`};
 function bindPrices(root){root.querySelectorAll('[data-pb]').forEach(b=>{if(b._b)return;b._b=1;
  const h=b.querySelector('input[name]'),tb=b.querySelector('tbody'),q=(r,x)=>r.querySelector(x);
- const sync=()=>{h.value=JSON.stringify([...tb.rows].map(r=>{const v=q(r,'.pv').value;return{l:q(r,'.pl').value.trim(),v:v===''?'':pn(v),plus:q(r,'.pp').checked}}).filter(x=>x.l||x.v!==''))};
+ const sync=()=>{h.value=JSON.stringify([...tb.rows].map(r=>{const v=q(r,'.pv').value;const o={l:q(r,'.pl').value.trim(),v:v===''?'':pn(v),plus:q(r,'.pp').checked,where:q(r,'.pw').value};if(r.dataset.src)o.src=r.dataset.src;return o}).filter(x=>x.l||x.v!==''))};
  b.addEventListener('input',sync);b.addEventListener('change',sync);
  q(b,'[data-padd]').onclick=()=>{tb.insertAdjacentHTML('beforeend',prRow({}));sync()};
  b.addEventListener('click',e=>{const x=e.target.closest('.px');if(x){x.closest('tr').remove();sync()}})})}
@@ -120,7 +121,7 @@ function itinDoc(r){
   flR=x=>{const a=x.dep?dOf(x.dep.slice(0,10)):null,b=x.arr?dOf(x.arr.slice(0,10)):null,df=a&&b?Math.round((b-a)/864e5):0,
    dt=a?(df>0?fd2(a)+' – '+fd2(b):fdy(a)):'',tm=hm(x.dep)+(x.arr?(hm(x.dep)?' – ':'')+hm(x.arr)+(df>0?'+'+df:''):'');
    return`<tr><td><b>${esc(x.no||'')}</b></td><td>${esc(dt)}</td><td>${esc((x.sektor||'').replace(/\s*-\s*/g,' – '))}</td><td><b>${esc(tm)}</b></td></tr>`},
-  P=(Array.isArray(r.prices)?r.prices:[]).filter(x=>x&&+x.v>0),
+  PA=(Array.isArray(r.prices)?r.prices:[]).filter(x=>x&&+x.v>0),P=PA.filter(x=>!x.where||x.where=='atas'),PB=PA.filter(x=>x.where=='belum'),PO=PA.filter(x=>x.where=='opsional'),pli=x=>`<li>${esc(x.l||'')} — <b>IDR ${rpd(x.v)} / pax</b></li>`,
   bl=t=>{const a=paras(t);return a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''},
   meal=(v,k)=>v?`<div class="y">${k} : YES</div>`:`<div class="no">${k} : –</div>`,
   hot=t=>{const a=paras(t);return a.length>1?`<b class="hn">${esc(a[0])}</b><div>${a.slice(1).map(x=>esc(x)).join('<br>')}</div>`:esc(a[0]||'')},
@@ -134,8 +135,8 @@ function itinDoc(r){
 ${n?`<h2 class="st">ITINERARY (${n} HARI)</h2><table class="it"><thead><tr><th>DATE</th><th>DESTINATION &amp; PROGRAM</th><th>MEALS</th><th>ACCOMMODATION</th><th>TRANSPORT</th></tr></thead><tbody>${D.map(row).join('')}</tbody></table>`:''}
 ${P.length?`<h2 class="st">RINCIAN BIAYA</h2><table class="pr"><tr>${P.map(x=>`<th>${esc(x.l||'')}</th>`).join('')}</tr><tr>${P.map(x=>`<td>${x.plus?'+ ':''}IDR ${rpd(x.v)} / pax</td>`).join('')}</tr></table>`:''}
 ${r.catatan?`<h2 class="st">KETENTUAN PAKET</h2><div class="nt"><b>NOTE:</b>${paras(r.catatan).map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join('')}</div>`:''}
-${r.inc||r.exc?`<table class="ie"><tr><td class="ok"><b>✓ HARGA SUDAH TERMASUK</b>${bl(r.inc)}</td><td class="ng"><b>✕ HARGA BELUM TERMASUK</b>${bl(r.exc)}</td></tr></table>`:''}
-${r.optt?`<div class="ot"><b>OPTIONAL TOUR (PILIHAN TAMBAHAN / TIDAK WAJIB)</b>${bl(r.optt)}</div>`:''}
+${r.inc||r.exc||PB.length?`<table class="ie"><tr><td class="ok"><b>✓ HARGA SUDAH TERMASUK</b>${bl(r.inc)}</td><td class="ng"><b>✕ HARGA BELUM TERMASUK</b>${bl(r.exc)}${PB.length?`<ul>${PB.map(pli).join('')}</ul>`:''}</td></tr></table>`:''}
+${r.optt||PO.length?`<div class="ot"><b>OPTIONAL TOUR (PILIHAN TAMBAHAN / TIDAK WAJIB)</b>${bl(r.optt)}${PO.length?`<ul>${PO.map(pli).join('')}</ul>`:''}</div>`:''}
 </td></tr></tbody></table></body></html>`}
 function itinPreview(r){if(!r)return;const o0=document.getElementById('docov');if(o0)o0.remove();
  const o=document.createElement('div');o.id='docov';o.innerHTML='<div class="dvb"><b>Pratinjau Itinerary</b><span><button class="pri" id="dvp" type="button">Cetak / Simpan PDF</button> <button id="dvx" type="button">Tutup</button></span></div><iframe id="dvf" title="Pratinjau"></iframe>';
@@ -305,6 +306,18 @@ function kodeAuto(init){const f=$('f'),E=f.elements,el=E.kode;if(!el)return;el.p
  const upd=()=>{if(!auto)return;const k=cur();el._set=1;el.value=k?uniqKode(k,init.id):'';el._set=0};
  f.addEventListener('input',e=>{if(e.target!==el)upd()});f.addEventListener('change',e=>{if(e.target!==el)upd()});
  if(!init.kode)upd()}
+/* Rincian Biaya otomatis dari harga jual Quotation: kolom harga jual -> Harga atas, Additional -> Optional */
+function pricesFromQt(p){const q=p.qt||{},o=[],C=q.cols||[],S=q.sell||[],hr=Array.isArray(q.rm)&&q.rm.length;
+ S.forEach((v,j)=>{if(!(+v>0))return;const n=(q.paxs||[])[j];o.push({l:hr?'HARGA PAKET '+(q.rm[j]||''):(C.length>1&&n?'HARGA PAKET ('+n+' PAX)':'HARGA PAKET'),v:Math.round(+v),plus:false,where:'atas',src:p.id})});
+ (q.add||[]).forEach(a=>{if(a&&+a.sell>0)o.push({l:String(a.l||'ADD-ON').toUpperCase(),v:Math.round(+a.sell),plus:true,where:'opsional',src:p.id})});return o}
+function pullPrices(p){const b=document.querySelector('#f [data-pb]');if(!b)return 0;const tb=b.querySelector('tbody'),n=pricesFromQt(p);if(!n.length){toast('Quotation ini belum punya harga jual',1);return 0}
+ const keep=[...tb.rows].filter(r=>!r.dataset.src&&!(r.querySelector('.pv').value===''&&/^HARGA PAKET/i.test(r.querySelector('.pl').value.trim())));
+ const old=keep.map(r=>r.outerHTML);tb.innerHTML=n.map(prRow).join('')+old.join('');
+ const bn=b.querySelectorAll('tbody tr');bindDates(b);b.dispatchEvent(new Event('input',{bubbles:true}));toast(n.length+' harga dari Quotation dimasukkan ✓');return n.length}
+function qPrices(s,init){const b=document.querySelector('#f [data-pb]');if(!b)return;const kat=(s.fix&&s.fix.kategori)||'Leisure',L=rows('product').filter(p=>p.tipe=='Series'&&(p.kategori||'Leisure')==kat).sort((a,c)=>String(c.tanggal||'').localeCompare(String(a.tanggal||'')));
+ const cur=((init.prices||[]).find(x=>x&&x.src)||{}).src||'';
+ b.insertAdjacentHTML('afterbegin',`<div class="qpull"><select id="qpr"><option value="">${L.length?'— Ambil harga jual dari Quotation —':'(belum ada quotation)'}</option>${L.map(p=>`<option value="${p.id}" ${p.id==cur?'selected':''}>${esc(p.produk||'(tanpa nama)')} · ${esc(fdate(p.tanggal)||'tgl ?')}</option>`).join('')}</select><button type="button" class="sm" id="qprb">Tarik harga</button></div>`);
+ $('qprb').onclick=()=>{const p=L.find(x=>x.id==$('qpr').value);if(!p){toast('Pilih quotation dulu',1);return}pullPrices(p)}}
 /* ambil data dari Quotation: produk, tanggal, pax, penerbangan, jumlah hari */
 function qImport(s){const f=$('f'),g=f.querySelector('.grid'),L=rows('product').filter(p=>p.tipe=='Series'&&(p.kategori||'Leisure')==s.fix.kategori).sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
  g.insertAdjacentHTML('afterbegin',`<label class="wide">Ambil data dari Quotation (opsional)<select id="qimp"><option value="">${L.length?'— pilih quotation —':'(belum ada quotation untuk kategori ini)'}</option>${L.map(p=>`<option value="${p.id}">${esc(p.produk||'(tanpa nama)')} · ${esc(fdate(p.tanggal)||'tgl ?')}</option>`).join('')}</select></label>`);
@@ -317,13 +330,14 @@ function qImport(s){const f=$('f'),g=f.querySelector('.grid'),L=rows('product').
   const a=dOf(p.tanggal),z=dOf(p.tglPulang),n=a&&z?Math.round((z-a)/864e5)+1:0,db=f.querySelector('[data-dy]');
   if(n>0&&n<=60&&db){const tb=db.querySelector('tbody'),cur=[...tb.rows].filter(r=>r.querySelector('.dt').value.trim()||r.querySelector('.dl').value.trim()).length;
    if(!cur){tb.innerHTML=Array.from({length:n},(_,i)=>dayRow({},i)).join('');fire(tb.rows[0].querySelector('input'))}}
-  toast('Data quotation diisi ke form — lengkapi sisanya')}}
+  if($('qpr')){$('qpr').value=p.id}pullPrices(p)}}
 function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON.stringify(init));
  $('modal').innerHTML=`<div class="modal"><form id="f"><h3>${init.id?'Ubah':'Input'} ${s.title}</h3><div class="grid">${s.fields.filter(f=>!f.ro).map(f=>(f.sec?`<div class="sech">${f.sec}</div>`:'')+(f.type=='flights'||f.type=='days'||f.type=='prices'?`<div class="wide fld">${f.l}${inp({...f,_old:f.type=='days'?init.itinerary:init.flight},init[f.k])}</div>`:`<label class="${f.type=='textarea'||f.type=='img'?'wide':''}${f.brk?' brk':''}">${f.l}${f.req?' *':''}${inp(f.type=='file'?{...f,_n:init[f.k+'_n']}:f,init[f.k])}</label>`)).join('')}</div><div class="btns">${K=='product'?`<button type="button" id="x" class="ico" title="Batal">${ic('x')}</button><button class="pri bi">${ic('check')}Simpan</button>`:'<button type="button" id="x">Batal</button><button class="pri">Simpan</button>'}</div></form></div>`;
  $('f').querySelectorAll('[data-combo]').forEach(el=>el.onchange=()=>{const t=el.nextElementSibling;t.style.display=el.value=='__new'?'':'none';if(el.value=='__new')t.focus()});
  bindDates($('f'));bindSeats($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
   if(K=='productHighlight'&&!init.id&&s.fix&&s.fix.kategori)qImport(s);
   if(K=='productHighlight')kodeAuto(init);
+  if(K=='productHighlight'&&s.fix&&s.fix.kategori)qPrices(s,init);
  if(K=='groups'){const E0=$('f').elements;if(E0.tglBerangkat&&E0.tahun&&E0.bulan)E0.tglBerangkat.addEventListener('change',()=>{const d=dOf(E0.tglBerangkat.value);if(!d)return;E0.tahun.value=d.getFullYear();E0.bulan.value=BL[d.getMonth()]})}
  $('x').onclick=()=>$('modal').innerHTML='';
  $('f').onsubmit=async e=>{e.preventDefault();const E=e.target.elements,d={...init};
