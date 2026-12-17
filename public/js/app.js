@@ -336,7 +336,7 @@ function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON
  $('f').querySelectorAll('[data-combo]').forEach(el=>el.onchange=()=>{const t=el.nextElementSibling;t.style.display=el.value=='__new'?'':'none';if(el.value=='__new')t.focus()});
  bindDates($('f'));bindSeats($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
   if(K=='productHighlight'&&!init.id&&s.fix&&s.fix.kategori)qImport(s);
-  {const pe=$('f').elements.pnr;if(pe)pe.placeholder='mis. ABC123';if(pe)pe.addEventListener('input',()=>{const a=pe.selectionStart;pe.value=pe.value.toUpperCase();try{pe.setSelectionRange(a,a)}catch(e){}})}
+  {const pe=$('f').elements.pnr;if(pe)pe.placeholder='mis. 17ZS23';if(pe)pe.addEventListener('input',()=>{const a=pe.selectionStart;pe.value=pe.value.toUpperCase();try{pe.setSelectionRange(a,a)}catch(e){}})}
   if(K=='productHighlight')kodeAuto(init);
   if(K=='productHighlight'&&s.fix&&s.fix.kategori)qPrices(s,init);
  if(K=='groups'){const E0=$('f').elements;if(E0.tglBerangkat&&E0.tahun&&E0.bulan)E0.tglBerangkat.addEventListener('change',()=>{const d=dOf(E0.tglBerangkat.value);if(!d)return;E0.tahun.value=d.getFullYear();E0.bulan.value=BL[d.getMonth()]})}
