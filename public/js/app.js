@@ -239,11 +239,13 @@ const TITLE={dashboard:'Dashboard',manifest:'Manifest per Grup',perlDok:'Perleng
 const SUPERONLY=['users','logs','dataio'];
 let cur='dashboard',q='',OPEN={},QCUR=null;
 const ttl=id=>TITLE[id]||SS(id)?.title||id;
-function side(){NAV.forEach(([g,ids])=>{if(g&&ids.includes(cur)&&OPEN[g]===undefined)OPEN[g]=1});
+let sideCur=null;
+function side(){if(sideCur!==cur){OPEN={};NAV.forEach(([g,ids])=>{if(g&&ids.includes(cur))OPEN[g]=1});sideCur=cur}
+
  const vis=ids=>ids.filter(id=>!SUPERONLY.includes(id)||isSuper());
  $('side').innerHTML='<h1>Operation <span>Sys</span></h1>'+NAV.map(([g,all])=>{const ids=vis(all);if(!ids.length)return'';return(g?`<div class="nh ${OPEN[g]?'op':''}" data-g="${g}">${g}<span>${OPEN[g]?'▾':'▸'}</span></div>`:'')+(!g||OPEN[g]?ids.map(id=>`<button class="${id==cur?'on':''} ${g?'sub':''}" data-m="${id}">${ttl(id)}</button>`).join(''):'')}).join('')+`<small><b style="color:#fff">${esc(ME.name||ME.email)}</b><br>${isSuper()?'Super Admin':'Staff'}<br><span id="syncst">${esc(SYNC)}</span><br><a id="lo">Keluar</a></small>`;
  $('side').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go(b.dataset.m));
- $('side').querySelectorAll('[data-g]').forEach(h=>h.onclick=()=>{OPEN[h.dataset.g]=!OPEN[h.dataset.g];side()});
+ $('side').querySelectorAll('[data-g]').forEach(h=>h.onclick=()=>{const g=h.dataset.g,was=OPEN[g];OPEN={};if(!was)OPEN[g]=1;side()});
  $('lo').onclick=()=>window.FBX.logout()}
 function go(id){if(SUPERONLY.includes(id)&&!isSuper())return;cur=id;q='';gsel='';render();try{if(matchMedia('(max-width:700px)').matches)document.body.classList.add('hs')}catch(e){}window.scrollTo(0,0)}
 function render(){QCUR=null;side();(PAGES[cur]||(()=>mod(SS(cur))))()}
