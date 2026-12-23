@@ -224,7 +224,7 @@ const DEF_PERL=['Koper','Totebag','Buku doa','Sajadah','Kain ihram / mukena','ID
 const sel=o=>({type:'select',opt:o}),cb=m=>({type:'combo',m});
 const F=(k,l,x={})=>({k,l,...x});
 const tlG=k=>r=>r.id+'|'+(r[k]||'');
-const tlSerF=[F('destinasi','Destinasi',{list:1}),F('periode','Tanggal',{list:1}),F('airlines','Airlines',{list:1}),F('status','Status',{type:'status',list:1}),F('_seat','Seat (actual / block)',{ro:1,list:1,calc:r=>(r.actualSeat||0)+' / '+(r.blockingSeat||0)}),
+const tlSerF=[F('destinasi','Destinasi',{list:1}),F('periode','Tanggal',{list:1}),F('status','Status',{type:'status',list:1}),
  F('tlDp','Timelimit Deposit',{type:'tlin',ro:1,list:1,calc:tlG('tlDp')}),F('tlNameIn','Timelimit Namelist',{type:'tlin',ro:1,list:1,calc:tlG('tlNameIn')}),F('tlFp','Timelimit Fullpayment LO',{type:'tlin',ro:1,list:1,calc:tlG('tlFp')}),F('tlTtl','Timelimit Issued Ticket',{type:'tlin',ro:1,list:1,calc:tlG('tlTtl')})];
 const tlRel=r=>r.status!='Cancel';
 const S=[
@@ -324,7 +324,7 @@ function bindEd(root=$('main')){root.querySelectorAll('[data-tlx]').forEach(i=>{
  root.querySelectorAll('[data-ed]').forEach(a=>a.onclick=e=>{if(e.target.closest('[data-done]'))return;const[c,id]=a.dataset.ed.split('|');form(SS(c),rows(c).find(r=>r.id==id))})}
 
 // ================= GENERIK: LIST + FORM =================
-function fmt(v,f){if(f.type=='tlin'){const[a,b]=String(v||'|').split('|');return`<input type="date" class="tlin" data-itl="${a}|${f.k}" value="${b||''}" style="min-width:170px;padding:9px 10px;font-size:15px">`}if(f.type=='check')return v?'✅':'⬜';if(f.type=='ck2')return v===''||v==null?'–':`<span class="ck2" title="${v?'Ada':'Belum ada'}" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-weight:800;font-size:.8rem;${v?'background:#16A34A;color:#fff':'background:#3A3F4B;color:#7B8190'}">✓</span>`;if(v===undefined||v===null||v==='')return'–';
+function fmt(v,f){if(f.type=='tlin'){const[a,b]=String(v||'|').split('|');return`<input type="date" class="tlin" data-itl="${a}|${f.k}" value="${b||''}" style="width:100%;min-width:140px;padding:8px;font-size:14px">`}if(f.type=='check')return v?'✅':'⬜';if(f.type=='ck2')return v===''||v==null?'–':`<span class="ck2" title="${v?'Ada':'Belum ada'}" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-weight:800;font-size:.8rem;${v?'background:#16A34A;color:#fff':'background:#3A3F4B;color:#7B8190'}">✓</span>`;if(v===undefined||v===null||v==='')return'–';
  if(f.type=='pct'){const x=+v,c=x>=100?['#14532D','#BBF7D0']:x>=80?['#713F12','#FDE68A']:['#7F1D1D','#FECACA'];return`<span class="bdg" style="background:${c[0]};color:${c[1]}">${String(x).replace('.',',')}%</span>`}
  if(f.type=='apr'){const c=aprC(v);return c?`<span class="bdg" style="background:${c[0]};color:${c[1]}">${c[2]}</span>`:'–'}
  if(f.type=='img'){const u=safeSrc(v,1);return u?`<img src="${u}" style="height:44px;border-radius:4px">`:'–'}if(f.type=='file'){const u=safeSrc(v);return u?`<a href="${u}" download>📎 Buka</a>`:'–'}
