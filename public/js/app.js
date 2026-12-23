@@ -527,7 +527,16 @@ ${location.origin}`;window.open('https://wa.me/?text='+encodeURIComponent(t),'_b
  aprBox();fixSt();upd()}
 
 // ================= PERLENGKAPAN & DOKUMEN =================
-function pdStat(g){const P=DB.master.perlengkapan,D=DB.master.dokumen,pk=DB.perl[g.id]||{},M=DB.manifest[g.id]||[];
+/* Itinerary yang terhubung ke grup (lewat quotation, atau tanggal berangkat + kategori + kata tujuan yang sama) */
+function itOfG(g){const its=rows('productHighlight');
+ let r=its.find(x=>x.qRef&&(rows('product').find(q=>q.id==x.qRef)||{}).grupId==g.id);if(r)return r;
+ const k=g.kategori||'Leisure',L=its.filter(x=>g.tglBerangkat&&x.tglBerangkat==g.tglBerangkat&&(x.kategori||'Leisure')==k),W=String(g.destinasi||'').toUpperCase().split(/[^A-Z0-9]+/).filter(w=>w.length>=4);
+ return L.find(x=>W.some(w=>String(x.produk||'').toUpperCase().includes(w)))||(L.length==1?L[0]:null)}
+/* Syarat dokumen peserta: mengikuti jenis visa yang dipilih di Itinerary; kalau belum ada, pakai daftar dokumen standar */
+function docInfo(g){const it=itOfG(g),vt=it&&VISAT.find(x=>x[0]==it.visaJenis),L=vt?(DB.master[vt[1]]||[]).filter(Boolean):[];
+ return L.length?{D:L,src:'Visa '+it.visaJenis+' (dari Itinerary '+(it.kode||it.produk||'')+')',ok:1}:{D:DB.master.dokumen||[],src:it?'Itinerary ditemukan tetapi jenis visa belum dipilih — memakai daftar dokumen standar':'Itinerary belum ada — memakai daftar dokumen standar',ok:0}}
+const docSplit=v=>{const k=v.indexOf('|');return[v.slice(0,k),v.slice(k+1)]};
+function pdStat(g){const P=DB.master.perlengkapan,D=docInfo(g).D,pk=DB.perl[g.id]||{},M=DB.manifest[g.id]||[];
  const pd=P.filter(x=>pk[x]).length,ppl=Math.max(M.length,n(g.actualSeat)),dd=M.reduce((a,m)=>a+D.filter(x=>m.dok?.[x]).length,0),dt=ppl*D.length;
  const done=pd+dd,tot=P.length+dt;return{pd,pt:P.length,dd,dt,st:done==0?'Belum':done>=tot?'Done':'Proses'}}
 const frac=(a,b)=>`<b>${a}</b>/${b}`;
@@ -546,14 +555,14 @@ function perlDok(){const now=new Date();if(!PY){PY=now.getFullYear();PM=now.getM
  tb(['Destinasi','Berangkat','Pax','Perlengkapan','Dokumen peserta','Status',''],G.map(x=>{const p=pdStat(x);return`<tr><td><b>${esc(x.destinasi)}</b><br><small>${esc(x.periode)}</small></td><td>${fdate(x.tglBerangkat)}</td><td>${n(x.actualSeat)}</td><td>${frac(p.pd,p.pt)}</td><td>${frac(p.dd,p.dt)}</td><td>${pbadge(p.st)}</td><td><button class="sm pri" data-open="${x.id}">Buka ceklis</button></td></tr>`}));
  YM.bind(render);
  $('main').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{gsel=b.dataset.open;render()})}
-function pdDetail(g){const P=DB.master.perlengkapan,D=DB.master.dokumen,pk=DB.perl[g.id]=DB.perl[g.id]||{},M=DB.manifest[g.id]=DB.manifest[g.id]||[],p=pdStat(g);
+function pdDetail(g){const P=DB.master.perlengkapan,DI=docInfo(g),D=DI.D,pk=DB.perl[g.id]=DB.perl[g.id]||{},M=DB.manifest[g.id]=DB.manifest[g.id]||[],p=pdStat(g);
  $('main').innerHTML=`<header><div><a id="bk">← Kembali ke daftar</a><h2>${esc(g.destinasi)} <small style="font-size:1rem">${esc(g.periode)}</small></h2><small>Pax ${n(g.actualSeat)} · Peserta di manifest ${M.length}</small></div><div>${pbadge(p.st)}</div></header>
  <h3>Perlengkapan grup <small>${p.pd}/${p.pt} siap</small></h3><div class="p"><div class="chk">${P.map(x=>`<label><input type="checkbox" data-pk="${esc(x)}" ${pk[x]?'checked':''}>${esc(x)}</label>`).join('')}</div></div>
- <h3>Dokumen per peserta <small>${p.dd}/${p.dt} lengkap</small></h3>`+(M.length?tb(['#','Nama',...D.map((x,i)=>`${esc(x)}<br><a data-all="${i}" style="font-size:.7rem;text-transform:none">centang semua</a>`)],M.map((m,i)=>`<tr><td>${i+1}</td><td><b>${esc(m.nama||'(tanpa nama)')}</b></td>${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${m.dok?.[x]?'checked':''}></td>`).join('')}</tr>`)):'')+
+ <h3>Syarat dokumen per peserta <small>${p.dd}/${p.dt} lengkap</small></h3><div class="note" style="${DI.ok?'':'border-color:var(--s-bel)'}">${esc(DI.src)}</div>`+(M.length?tb(['#','Nama',...D.map((x,i)=>`<div style="min-width:140px;max-width:260px;white-space:normal;text-transform:none">${esc(x)}</div><a data-all="${i}" style="font-size:.7rem;text-transform:none">centang semua</a>`)],M.map((m,i)=>`<tr><td>${i+1}</td><td><b>${esc(m.nama||'(tanpa nama)')}</b></td>${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${m.dok?.[x]?'checked':''}></td>`).join('')}</tr>`)):'')+
  (M.length<n(g.actualSeat)?`<div class="note">Manifest baru berisi ${M.length} dari ${n(g.actualSeat)} pax. <a id="tomf">Lengkapi di Manifest →</a></div>`:'');
  $('bk').onclick=()=>{gsel='';render()};if($('tomf'))$('tomf').onclick=()=>{cur='manifest';render()};
  $('main').querySelectorAll('[data-pk]').forEach(c=>c.onchange=()=>{pk[c.dataset.pk]=c.checked;save();render()});
- $('main').querySelectorAll('[data-dk]').forEach(c=>c.onchange=()=>{const[i,x]=c.dataset.dk.split('|');const m=M[i];m.dok=m.dok||{};m.dok[x]=c.checked;save();render()});
+ $('main').querySelectorAll('[data-dk]').forEach(c=>c.onchange=()=>{const[i,x]=docSplit(c.dataset.dk);const m=M[i];m.dok=m.dok||{};m.dok[x]=c.checked;save();render()});
  $('main').querySelectorAll('[data-all]').forEach(a=>a.onclick=()=>{const x=D[a.dataset.all],on=!M.every(m=>m.dok?.[x]);M.forEach(m=>{m.dok=m.dok||{};m.dok[x]=on});save();render()})}
 
 // ================= STOK PERLENGKAPAN =================
@@ -573,12 +582,12 @@ const MF=[['nama','Nama (sesuai paspor)'],['gender','L/P'],['dob','Tgl lahir'],[
 function gpick(t,sub,body){const YM=ymTabs('gp_'+cur,rows('groups'));const G=[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan)));
  $('main').innerHTML=`<header><div><h2>${t}</h2><small>${sub}</small></div></header>${YM.html}<select id="gs" style="max-width:640px;margin-bottom:14px"><option value="">— pilih grup —</option>${gOptions(gsel,[...YM.out,...(gById(gsel)&&!YM.out.includes(gById(gsel))?[gById(gsel)]:[])])}</select><div id="gb"></div>`;
  YM.bind(render);$('gs').onchange=e=>{gsel=e.target.value;render()};const g=gById(gsel);if(g)body(g,$('gb'))}
-function manifest(){gpick('Manifest & Roominglist Group','Data peserta per grup + ceklis dokumen',(g,el)=>{const M=DB.manifest[g.id]=DB.manifest[g.id]||[],D=DB.master.dokumen;
+function manifest(){gpick('Manifest & Roominglist Group','Data peserta per grup + ceklis dokumen',(g,el)=>{const M=DB.manifest[g.id]=DB.manifest[g.id]||[],D=docInfo(g).D;
  el.innerHTML=`<div class="note">${esc(glab(g))} · Seat ${n(g.actualSeat)}/${n(g.blockingSeat)} · Peserta di manifest: <b>${M.length}</b> · Status dokumen: ${pbadge(pdStat(g).st)}</div>`+
- tb(['#',...MF.map(x=>x[1]),...D,''],M.map((p,i)=>`<tr><td>${i+1}</td>${MF.map(([k])=>`<td>${k=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:`${k=='dob'||k=='exp'?dtIn(`data-i="${i}" data-k="${k}"`,p[k],0):`<input data-i="${i}" data-k="${k}" value="${esc(p[k])}">`}`}</td>`).join('')}${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${p.dok?.[x]?'checked':''}></td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`))+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
+ tb(['#',...MF.map(x=>x[1]),...D.map(x=>`<div style="min-width:120px;max-width:240px;white-space:normal;text-transform:none">${esc(x)}</div>`),''],M.map((p,i)=>`<tr><td>${i+1}</td>${MF.map(([k])=>`<td>${k=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:`${k=='dob'||k=='exp'?dtIn(`data-i="${i}" data-k="${k}"`,p[k],0):`<input data-i="${i}" data-k="${k}" value="${esc(p[k])}">`}`}</td>`).join('')}${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${p.dok?.[x]?'checked':''}></td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`))+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
  bindDates(el);
  el.querySelectorAll('[data-k]').forEach(x=>x.addEventListener(x.tagName=='SELECT'?'change':'input',()=>{M[x.dataset.i][x.dataset.k]=x.value;save()}));
- el.querySelectorAll('[data-dk]').forEach(c=>c.onchange=()=>{const[i,x]=c.dataset.dk.split('|');M[i].dok=M[i].dok||{};M[i].dok[x]=c.checked;save()});
+ el.querySelectorAll('[data-dk]').forEach(c=>c.onchange=()=>{const[i,x]=docSplit(c.dataset.dk);M[i].dok=M[i].dok||{};M[i].dok[x]=c.checked;save()});
  el.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>confirmBox('Hapus peserta ini?','Hapus',()=>{M.splice(x.dataset.x,1);save();render()}));$('ap').onclick=()=>{M.push({});save();render()}})}
 
 // ================= DASHBOARD =================
