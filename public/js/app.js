@@ -189,6 +189,7 @@ const grpOfIt=r=>{if(!r)return null;if(r.qRef){const q=rows('product').find(x=>x
  const L=rows('groups').filter(g=>g.tglBerangkat&&g.tglBerangkat==r.tglBerangkat&&(g.kategori||'Leisure')==k&&g.status!='Cancel');
  return L.find(g=>W.some(w=>String(g.destinasi||'').toUpperCase().includes(w)))||(L.length==1?L[0]:null)};
 const tlIt=k=>r=>{const g=grpOfIt(r);return r.id+'|'+((g&&g[k])||r[k]||'')};
+function syncItTl(){let ch=0;rows('productHighlight').forEach(r=>{const g=grpOfIt(r);if(!g)return;['tlDp','tlNameIn','tlFp','tlTtl'].forEach(k=>{if(r[k]&&r[k]!==r['_s_'+k]){if(!g[k]){g[k]=r[k];ch++}r['_s_'+k]=r[k];ch++}})});return ch}
 const itOf=r=>{const k=r.kategori||'Leisure',L=rows('productHighlight').filter(x=>(x.kategori||'Leisure')==k&&(x.qRef==r.id||(!x.qRef&&r.tanggal&&x.tglBerangkat==r.tanggal&&String(r.produk||'').toUpperCase().split(/[^A-Z0-9]+/).some(w=>w.length>=4&&String(x.produk||'').toUpperCase().includes(w)))));return L.length?1:0};
 const sbInfo=s=>`Seat Block: ${esc(s.airline||'-')} · Block ${+s.blockSeat||0} · Booked ${+s.booked||0}${s.releaseNotice?' · Release notice '+esc(fdate(s.releaseNotice)):''}`;
 /* Budget Plan: budget total = margin group/pax x blocking seat + margin add-on; pencapaian = actual margin / budget total */
@@ -284,7 +285,7 @@ function syncTL(){if(!DB||!DB.groups)return 0;let ch=0;const want=new Map();
  DB.groups.forEach(g=>{if(!g||!g.tourLeader)return;const tgl=g.periode||(g.tglBerangkat?fdate(g.tglBerangkat)+(g.tglPulang?' – '+fdate(g.tglPulang):''):'');want.set('tl_'+g.id,{paket:g.destinasi||'',bulan:g.bulan||'',tanggal:tgl,seat:g.blockingSeat||g.actualSeat||'',maskapai:g.airlines||'',tourLeader:g.tourLeader,status:g.status=='Cancel'?'CANCEL':'CONFIRM',grupId:g.id,auto:true})});
  DB.tlSchedule=DB.tlSchedule||[];want.forEach((w,id)=>{const r=DB.tlSchedule.find(x=>x.id==id);if(!r){DB.tlSchedule.push({...w,id,ord:-Date.now()});ch++}else Object.keys(w).forEach(k=>{if(r[k]!==w[k]){r[k]=w[k];ch++}})});
  const n0=DB.tlSchedule.length;DB.tlSchedule=DB.tlSchedule.filter(r=>!r.auto||want.has(r.id));ch+=n0-DB.tlSchedule.length;if(ch)sortCol('tlSchedule');return ch}
-function save(){syncTL();syncPax();syncMat();if(window.APP_HOOKS)window.APP_HOOKS.save();return true}
+function save(){syncTL();syncPax();syncMat();syncItTl();if(window.APP_HOOKS)window.APP_HOOKS.save();return true}
 function addMaster(m,v){v=String(v||'').trim();if(!m||!v)return;const L=DB.master[m]=DB.master[m]||[];if(!L.includes(v)){L.push(v);L.sort()}}
 // label untuk log aktivitas
 const COLMENU={groups:'Monthly Report',push:'Push Selling',release:'Produk Release',product:'Quotation',productHighlight:'Itinerary',offering:'Offering',review:'Report After Trip',files:'Penawaran LA & Invoice',tlSchedule:'Jadwal Tour Leader',seatBlock:'Seat Block',budgetPlan:'Budget Plan',tlData:'Tour Leader',manifest:'Manifest',perl:'Perlengkapan',tldone:'Timelimit',master:'Master Data'};
@@ -338,7 +339,7 @@ function mod(s){const K=s.col||s.id,cols=s.fields.filter(f=>f.list),all=rows(K).
  tb([...cols.map(c=>c.l),''],R.slice(0,300).map(r=>`<tr>${cols.map(c=>`<td>${fmt(c.calc?c.calc(r):r[c.k],c)}</td>`).join('')}<td class="act">${K=='product'?`<a class="ia" data-qt="${r.id}" title="Quotation (buka editor hitung)">${ic('calc')}</a><a class="ia" data-dup="${r.id}" title="Duplikat">${ic('copy')}</a>`:''}${s.doc?`<a data-pr="${r.id}">Cetak / PDF</a>`:''}${K=='product'?`<a class="ia" data-e="${r.id}" title="Ubah">${ic('pencil')}</a><a class="ia d" data-d="${r.id}" title="Hapus">${ic('trash')}</a>`:K=='tlSchedule'&&r.auto?`<a data-og="${r.grupId}">Buka grup</a>`:`<a data-e="${r.id}">Ubah</a><a data-d="${r.id}" style="color:var(--s-can)">Hapus</a>`}</td></tr>`))+(R.length>300?`<p>Menampilkan 300 dari ${R.length}. Pakai pencarian untuk mempersempit.</p>`:'');
  $('add').onclick=()=>form(s,{...(s.fix||{}),...(s.seed?s.seed():{})});
   if(grp){$('lsy').onchange=e=>{G.y=+e.target.value;mod(s)};$('main').querySelectorAll('[data-lm]').forEach(x=>x.onclick=()=>{G.m=+x.dataset.lm;mod(s)})}
- $('main').querySelectorAll('[data-itl]').forEach(i=>{i.onclick=e=>e.stopPropagation();i.onchange=()=>{const[id,k]=i.dataset.itl.split('|'),r=rows(K).find(x=>x.id==id);if(!r)return;const g=grpOfIt(r);r[k]=i.value;if(g)g[k]=i.value;save();toast('Timelimit diperbarui'+(g?' (grup ikut)':''))}});
+ $('main').querySelectorAll('[data-itl]').forEach(i=>{i.onclick=e=>e.stopPropagation();i.onchange=()=>{const[id,k]=i.dataset.itl.split('|'),r=rows(K).find(x=>x.id==id);if(!r)return;const g=grpOfIt(r);r[k]=i.value;if(g){g[k]=i.value;r['_s_'+k]=i.value}save();toast('Timelimit diperbarui'+(g?' (grup ikut)':''))}});
  $('main').querySelectorAll('[data-pr]').forEach(a=>a.onclick=()=>itinPreview(rows(K).find(r=>r.id==a.dataset.pr)));
  $('q').oninput=e=>{q=e.target.value;mod(s);const i=$('q');i.focus();i.setSelectionRange(q.length,q.length)};
  $('main').querySelectorAll('[data-og]').forEach(a=>a.onclick=()=>{const g=gById(a.dataset.og);if(!g){toast('Grup tidak ditemukan',1);return}go('groups');form(SS('groups'),g)});
@@ -720,5 +721,5 @@ try{const mo=new MutationObserver(()=>{if(MOB())cardTbl($('main'))});mo.observe(
  const mo2=new MutationObserver(()=>{if(MOB())cardTbl($('modal'))});mo2.observe($('modal'),{childList:true,subtree:true})}catch(e){}
 window.APP={DB,ARR,get ME(){return ME},setMe(m){ME=m},sort:sortCol,label:logLabel,flabel:fieldLabel,fvalue:fieldValue,menu:COLMENU,
  start(){ensure(DB);ARR.forEach(sortCol);started=true;fixRemarks();syncMat();save();backfillKode();render()},
- refresh(){if(!started)return;backfillKode();if(syncTL()|syncPax()|syncMat()|fixRemarks())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
+ refresh(){if(!started)return;backfillKode();if(syncTL()|syncPax()|syncMat()|syncItTl()|fixRemarks())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
  setSync(t){SYNC=t;const e=$('syncst');if(e)e.textContent=t}};
