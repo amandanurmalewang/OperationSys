@@ -290,7 +290,7 @@ function fieldValue(c,k,v){if(v===undefined||v===null||v==='')return'';if(k=='ap
 const NAV=[['',['dashboard']],['PRODUCT',['qtnSU','qtnSL','katalogU','katalog']],['INCENTIVE',['qtnIU','qtnI','offeringU','offering']],['DOCUMENT',['manifest','perlDok']],['REPORT',['groups','review','tlSchedule','seatBlock','budgetPlan']],['OUTPUT',['outGroup','outTL','outLO']],['TOUR LEADER',['tlHalper','tlPre','tlDok','tlFee']],['FOLDER',['files']],['PENGATURAN',['master','users','logs','dataio']]];
 const TITLE={dashboard:'Dashboard',manifest:'Manifest per Grup',perlDok:'Perlengkapan & Dokumen',outGroup:'Report per Grup',outTL:'Tour Leader Report',outLO:'Land Operator Report',master:'Master Data',users:'Kelola User',logs:'Log Aktivitas',dataio:'Impor / Ekspor Data'};
 const SUPERONLY=['users','logs','dataio'];
-let cur='dashboard',q='',OPEN={},QCUR=null;
+let cur='dashboard',q='',OPEN={},QCUR=null,LST={};
 const ttl=id=>TITLE[id]||SS(id)?.title||id;
 let sideCur=null;
 function side(){if(sideCur!==cur){OPEN={};NAV.forEach(([g,ids])=>{if(g&&ids.includes(cur))OPEN[g]=1});sideCur=cur}
@@ -321,10 +321,16 @@ function fmt(v,f){if(f.type=='check')return v?'✅':'⬜';if(v===undefined||v===
  if(f.type=='status')return badge(v);if(f.type=='group')return esc(glab(gById(v)));if(f.type=='date')return fdate(v);
  if(f.type=='number'&&/harga|margin|nominal/i.test(f.k))return rp(v);return esc(v)}
 function mod(s){const K=s.col||s.id,cols=s.fields.filter(f=>f.list),all=rows(K).filter(r=>!s.fix||Object.keys(s.fix).every(k=>(r[k]??(s.dflt&&s.dflt[k]))==s.fix[k])),
- R=all.filter(r=>!q||cols.some(c=>String(c.type=='group'?glab(gById(r[c.k])):r[c.k]??'').toLowerCase().includes(q.toLowerCase())));
- $('main').innerHTML=`<header><div><h2>${s.title}</h2><small>Template dari sheet: ${s.sheet} · ${all.length} data</small></div><button class="pri${K=='product'?' bi':''}" id="add">${K=='product'?ic('plus')+'Input baru':'+ Input baru'}</button></header><input class="search" id="q" placeholder="Cari…" value="${esc(q)}">`+
+ grp=K=='product'||K=='productHighlight',dk=K=='product'?'tanggal':'tglBerangkat',yOf=r=>{const d=dOf(r[dk]);return d?d.getFullYear():null},mOf=r=>{const d=dOf(r[dk]);return d?d.getMonth():null},
+ Yrs=grp?[...new Set(all.map(yOf).filter(v=>v!=null))].sort((a,b)=>b-a):[],G=grp?(LST[K]=LST[K]||{y:0,m:12}):null;
+ const EY=grp?(G.y||(Yrs.length?Yrs[0]:new Date().getFullYear())):0
+ const inY=grp?all.filter(r=>EY==-1||yOf(r)==EY||yOf(r)==null):all,
+ base=!grp||q?all:G.m==12?inY:G.m==13?all.filter(r=>yOf(r)==null):inY.filter(r=>mOf(r)==G.m),
+ R=base.filter(r=>!q||cols.some(c=>String(c.type=='group'?glab(gById(r[c.k])):r[c.k]??'').toLowerCase().includes(q.toLowerCase())));
+ $('main').innerHTML=`<header><div><h2>${s.title}</h2><small>Template dari sheet: ${s.sheet} · ${all.length} data</small></div><button class="pri${K=='product'?' bi':''}" id="add">${K=='product'?ic('plus')+'Input baru':'+ Input baru'}</button></header><input class="search" id="q" placeholder="Cari… (mencakup semua bulan dan tahun)" value="${esc(q)}">`+(grp?`<div class="tabs"><select id="lsy" style="width:auto"><option value="-1" ${EY==-1?'selected':''}>Semua tahun</option>${[...new Set([...Yrs,EY].filter(v=>v>0))].sort((a,b)=>b-a).map(y=>`<option ${y==EY?'selected':''}>${y}</option>`).join('')}</select>${[...BL.map(b=>b.slice(0,3)),'Semua','Tanpa tgl'].map((b,i)=>{const n=i<12?inY.filter(r=>mOf(r)==i).length:i==12?inY.length:all.filter(r=>yOf(r)==null).length;return`<button data-lm="${i}" class="${i==G.m?'pri':''}" ${n||i==G.m?'':'style="opacity:.55"'}>${b}${n?` (${n})`:''}</button>`}).join('')}</div>`:'')+
  tb([...cols.map(c=>c.l),''],R.slice(0,300).map(r=>`<tr>${cols.map(c=>`<td>${fmt(c.calc?c.calc(r):r[c.k],c)}</td>`).join('')}<td class="act">${K=='product'?`<a class="ia" data-qt="${r.id}" title="Quotation (buka editor hitung)">${ic('calc')}</a><a class="ia" data-dup="${r.id}" title="Duplikat">${ic('copy')}</a>`:''}${s.doc?`<a data-pr="${r.id}">Cetak / PDF</a>`:''}${K=='product'?`<a class="ia" data-e="${r.id}" title="Ubah">${ic('pencil')}</a><a class="ia d" data-d="${r.id}" title="Hapus">${ic('trash')}</a>`:K=='tlSchedule'&&r.auto?`<a data-og="${r.grupId}">Buka grup</a>`:`<a data-e="${r.id}">Ubah</a><a data-d="${r.id}" style="color:var(--s-can)">Hapus</a>`}</td></tr>`))+(R.length>300?`<p>Menampilkan 300 dari ${R.length}. Pakai pencarian untuk mempersempit.</p>`:'');
  $('add').onclick=()=>form(s,{...(s.fix||{}),...(s.seed?s.seed():{})});
+  if(grp){$('lsy').onchange=e=>{G.y=+e.target.value;mod(s)};$('main').querySelectorAll('[data-lm]').forEach(x=>x.onclick=()=>{G.m=+x.dataset.lm;mod(s)})}
  $('main').querySelectorAll('[data-pr]').forEach(a=>a.onclick=()=>itinPreview(rows(K).find(r=>r.id==a.dataset.pr)));
  $('q').oninput=e=>{q=e.target.value;mod(s);const i=$('q');i.focus();i.setSelectionRange(q.length,q.length)};
  $('main').querySelectorAll('[data-og]').forEach(a=>a.onclick=()=>{const g=gById(a.dataset.og);if(!g){toast('Grup tidak ditemukan',1);return}go('groups');form(SS('groups'),g)});
