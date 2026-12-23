@@ -536,7 +536,8 @@ function itOfG(g){const its=rows('productHighlight');
 function docInfo(g){const it=itOfG(g),vt=it&&VISAT.find(x=>x[0]==it.visaJenis),L=vt?(DB.master[vt[1]]||[]).filter(Boolean):[];
  return L.length?{D:L,src:'Visa '+it.visaJenis+' (dari Itinerary '+(it.kode||it.produk||'')+')',ok:1}:{D:DB.master.dokumen||[],src:it?'Itinerary ditemukan tetapi jenis visa belum dipilih — memakai daftar dokumen standar':'Itinerary belum ada — memakai daftar dokumen standar',ok:0}}
 const docSplit=v=>{const k=v.indexOf('|');return[v.slice(0,k),v.slice(k+1)]};
-function pdStat(g){const P=DB.master.perlengkapan,D=docInfo(g).D,pk=DB.perl[g.id]||{},M=DB.manifest[g.id]||[];
+const SHOW_PERL=false; /* ceklis perlengkapan disembunyikan sementara (data DB.perl tetap tersimpan) */
+function pdStat(g){const P=SHOW_PERL?DB.master.perlengkapan:[],D=docInfo(g).D,pk=DB.perl[g.id]||{},M=DB.manifest[g.id]||[];
  const pd=P.filter(x=>pk[x]).length,ppl=Math.max(M.length,n(g.actualSeat)),dd=M.reduce((a,m)=>a+D.filter(x=>m.dok?.[x]).length,0),dt=ppl*D.length;
  const done=pd+dd,tot=P.length+dt;return{pd,pt:P.length,dd,dt,st:done==0?'Belum':done>=tot?'Done':'Proses'}}
 const frac=(a,b)=>`<b>${a}</b>/${b}`;
@@ -550,15 +551,14 @@ function ymTabs(key,list){const st=LST[key]=LST[key]||{y:0,m:12},dd=g=>dOf(g.tgl
 function perlDok(){const now=new Date();if(!PY){PY=now.getFullYear();PM=now.getMonth()}
  const g=gsel&&gById(gsel);if(g)return pdDetail(g);
  const YM=ymTabs('perlDok',rows('groups').filter(x=>x.status!='Cancel')),G=YM.out;
- $('main').innerHTML=`<header><div><h2>Checklist Syarat Visa</h2><small>Ceklis perlengkapan per grup + dokumen per peserta · status otomatis</small></div></header>${YM.html}
- <div class="note">Status: <b>Belum</b> = belum ada yang dicentang · <b>Proses</b> = sebagian · <b>Done</b> = semua perlengkapan & dokumen semua peserta lengkap. Daftar item bisa diubah di PENGATURAN → Master Data.</div>`+
- tb(['Destinasi','Berangkat','Pax','Perlengkapan','Dokumen peserta','Status',''],G.map(x=>{const p=pdStat(x);return`<tr><td><b>${esc(x.destinasi)}</b><br><small>${esc(x.periode)}</small></td><td>${fdate(x.tglBerangkat)}</td><td>${n(x.actualSeat)}</td><td>${frac(p.pd,p.pt)}</td><td>${frac(p.dd,p.dt)}</td><td>${pbadge(p.st)}</td><td><button class="sm pri" data-open="${x.id}">Buka ceklis</button></td></tr>`}));
+ $('main').innerHTML=`<header><div><h2>Checklist Syarat Visa</h2><small>Syarat dokumen per peserta · status otomatis</small></div></header>${YM.html}
+ <div class="note">Status: <b>Belum</b> = belum ada yang dicentang · <b>Proses</b> = sebagian · <b>Done</b> = syarat dokumen semua peserta lengkap. Syarat mengikuti jenis visa di Itinerary; daftar syarat bisa diubah di PENGATURAN → Master Data.</div>`+
+ tb(['Destinasi','Berangkat','Pax','Dokumen peserta','Status',''],G.map(x=>{const p=pdStat(x);return`<tr><td><b>${esc(x.destinasi)}</b><br><small>${esc(x.periode)}</small></td><td>${fdate(x.tglBerangkat)}</td><td>${n(x.actualSeat)}</td><td>${frac(p.dd,p.dt)}</td><td>${pbadge(p.st)}</td><td><button class="sm pri" data-open="${x.id}">Buka ceklis</button></td></tr>`}));
  YM.bind(render);
  $('main').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{gsel=b.dataset.open;render()})}
-function pdDetail(g){const P=DB.master.perlengkapan,DI=docInfo(g),D=DI.D,pk=DB.perl[g.id]=DB.perl[g.id]||{},M=DB.manifest[g.id]=DB.manifest[g.id]||[],p=pdStat(g);
+function pdDetail(g){const P=SHOW_PERL?DB.master.perlengkapan:[],DI=docInfo(g),D=DI.D,pk=DB.perl[g.id]=DB.perl[g.id]||{},M=DB.manifest[g.id]=DB.manifest[g.id]||[],p=pdStat(g);
  $('main').innerHTML=`<header><div><a id="bk">← Kembali ke daftar</a><h2>${esc(g.destinasi)} <small style="font-size:1rem">${esc(g.periode)}</small></h2><small>Pax ${n(g.actualSeat)} · Peserta di manifest ${M.length}</small></div><div>${pbadge(p.st)}</div></header>
- <h3>Perlengkapan grup <small>${p.pd}/${p.pt} siap</small></h3><div class="p"><div class="chk">${P.map(x=>`<label><input type="checkbox" data-pk="${esc(x)}" ${pk[x]?'checked':''}>${esc(x)}</label>`).join('')}</div></div>
- <h3>Syarat dokumen per peserta <small>${p.dd}/${p.dt} lengkap</small></h3><div class="note" style="${DI.ok?'':'border-color:var(--s-bel)'}">${esc(DI.src)}</div>`+(M.length?tb(['#','Nama',...D.map((x,i)=>`<div style="min-width:140px;max-width:260px;white-space:normal;text-transform:none">${esc(x)}</div><a data-all="${i}" style="font-size:.7rem;text-transform:none">centang semua</a>`)],M.map((m,i)=>`<tr><td>${i+1}</td><td><b>${esc(m.nama||'(tanpa nama)')}</b></td>${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${m.dok?.[x]?'checked':''}></td>`).join('')}</tr>`)):'')+
+  <h3>Syarat dokumen per peserta <small>${p.dd}/${p.dt} lengkap</small></h3><div class="note" style="${DI.ok?'':'border-color:var(--s-bel)'}">${esc(DI.src)}</div>`+(M.length?tb(['#','Nama',...D.map((x,i)=>`<div style="min-width:140px;max-width:260px;white-space:normal;text-transform:none">${esc(x)}</div><a data-all="${i}" style="font-size:.7rem;text-transform:none">centang semua</a>`)],M.map((m,i)=>`<tr><td>${i+1}</td><td><b>${esc(m.nama||'(tanpa nama)')}</b></td>${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${m.dok?.[x]?'checked':''}></td>`).join('')}</tr>`)):'')+
  (M.length<n(g.actualSeat)?`<div class="note">Manifest baru berisi ${M.length} dari ${n(g.actualSeat)} pax. <a id="tomf">Lengkapi di Manifest →</a></div>`:'');
  $('bk').onclick=()=>{gsel='';render()};if($('tomf'))$('tomf').onclick=()=>{cur='manifest';render()};
  $('main').querySelectorAll('[data-pk]').forEach(c=>c.onchange=()=>{pk[c.dataset.pk]=c.checked;save();render()});
@@ -572,7 +572,7 @@ function perlStok(){const P=DB.master.perlengkapan||[],td=new Date();td.setHours
  const use=(x,f)=>G.filter(f).reduce((a,g)=>a+((DB.perl[g.id]||{})[x]?pplG(g):0),0);
  const Gd=G.filter(dep).sort(byDep('tglBerangkat')).reverse();
  $('main').innerHTML=`<header><div><h2>Perlengkapan</h2><small>Stok perlengkapan dan total yang terpakai · terpakai dihitung otomatis dari grup yang sudah berangkat</small></div></header>
- <div class="note"><b>Terpakai</b> = jumlah pax grup yang sudah berangkat dan item itu dicentang di Checklist Syarat Visa (1 item per peserta). <b>Rencana</b> = kebutuhan grup yang belum berangkat. <b>Sisa</b> = Stok − Terpakai. Daftar item diatur di PENGATURAN → Master Data.</div>`+
+ <div class="note"><b>Terpakai</b> = jumlah pax grup yang sudah berangkat dan item itu sudah dicentang di ceklis perlengkapan grup (1 item per peserta). Ceklis perlengkapan sedang disembunyikan dari Checklist Syarat Visa, jadi angka Terpakai belum bertambah sampai ceklis itu dipakai lagi. <b>Rencana</b> = kebutuhan grup yang belum berangkat. <b>Sisa</b> = Stok − Terpakai. Daftar item diatur di PENGATURAN → Master Data.</div>`+
  tb(['Perlengkapan','Stok','Terpakai','Sisa','Rencana (belum berangkat)','Sisa setelah rencana'],P.map(x=>{const st=n(DB.tldone[stokK(x)]),u=use(x,dep),r=use(x,g=>!dep(g)),sa=st-u,sr=sa-r,c=v=>v<0?'color:var(--s-can);font-weight:700':'';return`<tr><td><b>${esc(x)}</b></td><td><input type="number" min="0" data-stok="${esc(x)}" value="${DB.tldone[stokK(x)]??''}" style="width:110px;padding:8px;font-size:14px"></td><td>${u}</td><td style="${c(sa)}">${sa}</td><td>${r}</td><td style="${c(sr)}">${sr}</td></tr>`}))+
  `<h3>Pemakaian per grup yang sudah berangkat</h3>`+tb(['Destinasi','Berangkat','Pax','Item perlengkapan dipakai'],Gd.map(g=>{const pk=DB.perl[g.id]||{},L=P.filter(x=>pk[x]);return`<tr><td><b>${esc(g.destinasi)}</b><br><small>${esc(g.periode)}</small></td><td>${fdate(g.tglBerangkat)}</td><td>${pplG(g)}</td><td>${L.length?esc(L.join(', ')):'<small>belum ada yang dicentang</small>'}</td></tr>`}));
  $('main').querySelectorAll('[data-stok]').forEach(i=>i.onchange=()=>{DB.tldone[stokK(i.dataset.stok)]=i.value===''?'':n(i.value);save();perlStok();toast('Stok diperbarui')})}
