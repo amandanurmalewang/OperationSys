@@ -349,6 +349,7 @@ function genKode(r){const F=(Array.isArray(r.flights)?r.flights:[]).filter(x=>x&
  const ac=airCode(F[0]);if(!ac)return'';
  return dest+String(d.getDate()).padStart(2,'0')+String(d.getMonth()+1).padStart(2,'0')+String(d.getFullYear()).slice(2)+ac}
 function uniqKode(k,id){if(!k)return'';let c=k,i=2;const used=new Set(rows('productHighlight').filter(r=>r.id!=id&&r.kode).map(r=>String(r.kode).toUpperCase()));while(used.has(c.toUpperCase()))c=k+'-'+i++;return c}
+function fixRemarks(){let n=0;rows('groups').forEach(g=>{const m=/^Dibuat dari quotation \((.*)\)$/.exec(g.remarks||'');if(m){g.remarks=/^Opsi \d+$/i.test(m[1])?'':m[1];n++}});return n}
 function backfillKode(){let n=0;rows('productHighlight').forEach(r=>{if(r.kode)return;const k=genKode(r);if(k){r.kode=uniqKode(k,r.id);n++}});if(n){save();toast('Kode tour otomatis dibuat untuk '+n+' itinerary ✓')}return n}
 function kodeAuto(init){const f=$('f'),E=f.elements,el=E.kode;if(!el)return;el.placeholder='otomatis: rute + tanggal + flight (mis. ICN050127GA)';
  const cur=()=>genKode({tglBerangkat:E.tglBerangkat&&E.tglBerangkat.value,flights:(()=>{try{return JSON.parse(E.flights.value||'[]')}catch(e){return[]}})()});
@@ -492,7 +493,7 @@ ${location.origin}`;window.open('https://wa.me/?text='+encodeURIComponent(t),'_b
   const kat=p.tipe=='Incentive'?'Incentive':p.kategori=='Umroh'?'Umroh':'Leisure',dup=d&&rows('groups').find(g=>g.tglBerangkat==p.tanggal&&up(g.destinasi)==dest&&(g.kategori||'Leisure')==kat&&g.status!='Cancel');
   if(dup){toast('Sudah ada grup '+dest+' ('+fdate(p.tanggal)+', '+kat+') di Monthly Report. Tidak dibuat dobel; cek grup yang ada.',1);return}
   if(!d){toast('Isi Tanggal di data quotation dulu (tombol Ubah), baru dijadikan grup — supaya grup masuk ke bulan yang benar',1);return}addMaster('destinasi',dest);
-  const gNew=addRow('groups',{tahun:d?d.getFullYear():new Date().getFullYear(),bulan:d?BL[d.getMonth()]:p.bulan,destinasi:dest,periode:d?fdate(p.tanggal)+(p.tglPulang?' – '+fdate(p.tglPulang):''):(p.tanggal||''),tglBerangkat:d?p.tanggal:'',tglPulang:p.tglPulang||'',tourLeader:p.tourLeader||'',airlines:p.airline||[...new Set((Array.isArray(p.flights)?p.flights:[]).map(x=>x.airline).filter(Boolean))].join(' / ').toUpperCase(),kategori:p.tipe=='Incentive'?'Incentive':p.kategori=='Umroh'?'Umroh':'Leisure',status:'Belum Materialized',blockingSeat:(HR?[0,1,2].reduce((a,t)=>a+qp(Q,t),0):+Q.pax)||0,actualSeat:0,landOperator:p.landOperator||(Q.cols||[]).find(Boolean)||'',remarks:'Dibuat dari quotation ('+(Q.cols[0]||'Opsi 1')+')',qId:p.id});
+  const gNew=addRow('groups',{tahun:d?d.getFullYear():new Date().getFullYear(),bulan:d?BL[d.getMonth()]:p.bulan,destinasi:dest,periode:d?fdate(p.tanggal)+(p.tglPulang?' – '+fdate(p.tglPulang):''):(p.tanggal||''),tglBerangkat:d?p.tanggal:'',tglPulang:p.tglPulang||'',tourLeader:p.tourLeader||'',airlines:p.airline||[...new Set((Array.isArray(p.flights)?p.flights:[]).map(x=>x.airline).filter(Boolean))].join(' / ').toUpperCase(),kategori:p.tipe=='Incentive'?'Incentive':p.kategori=='Umroh'?'Umroh':'Leisure',status:'Belum Materialized',blockingSeat:(HR?[0,1,2].reduce((a,t)=>a+qp(Q,t),0):+Q.pax)||0,actualSeat:0,landOperator:p.landOperator||(Q.cols||[]).find(Boolean)||'',remarks:HR?(p.landOperator||''):(Q.cols[0]||p.landOperator||''),qId:p.id});
   p.grupId=gNew.id;Q.status='Closed';save();toast('Grup dibuat di Monthly Report ✓');if(d){RY=d.getFullYear();RM=d.getMonth()}go('groups')};
  aprBox();fixSt();upd()}
 
@@ -694,6 +695,6 @@ function cardTbl(root){(root||document).querySelectorAll('.tbl>table').forEach(t
 try{const mo=new MutationObserver(()=>{if(MOB())cardTbl($('main'))});mo.observe($('main'),{childList:true,subtree:true});
  const mo2=new MutationObserver(()=>{if(MOB())cardTbl($('modal'))});mo2.observe($('modal'),{childList:true,subtree:true})}catch(e){}
 window.APP={DB,ARR,get ME(){return ME},setMe(m){ME=m},sort:sortCol,label:logLabel,flabel:fieldLabel,fvalue:fieldValue,menu:COLMENU,
- start(){ensure(DB);ARR.forEach(sortCol);started=true;save();backfillKode();render()},
- refresh(){if(!started)return;backfillKode();if(syncTL()|syncPax())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
+ start(){ensure(DB);ARR.forEach(sortCol);started=true;fixRemarks();save();backfillKode();render()},
+ refresh(){if(!started)return;backfillKode();if(syncTL()|syncPax()|fixRemarks())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
  setSync(t){SYNC=t;const e=$('syncst');if(e)e.textContent=t}};
