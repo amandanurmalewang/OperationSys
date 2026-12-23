@@ -298,8 +298,8 @@ function fieldLabel(c,k){if(k=='qt')return'Quotation';if(k=='aprStatus')return'A
 function fieldValue(c,k,v){if(v===undefined||v===null||v==='')return'';if(k=='aprAt'||k=='aprReqAt')return fdt(v);if(typeof v=='string'&&v.startsWith('data:'))return'(file)';if(k=='grupId')return glab(gById(v));if(k=='days'&&Array.isArray(v))return v.length+' hari';if(k=='prices'&&Array.isArray(v))return v.map(x=>[x.l,x.v].filter(Boolean).join(' ')).join('; ');if(k=='flights'&&Array.isArray(v))return v.map(r=>[r.airline,r.no,r.sektor].filter(Boolean).join(' ')).filter(Boolean).join(' → ');if(typeof v=='boolean')return v?'Ya':'Tidak';if(typeof v=='object')return JSON.stringify(v).slice(0,140);return String(v).slice(0,140)}
 
 // ================= LAYOUT / NAV =================
-const NAV=[['',['dashboard']],['PRODUCT',['qtnSU','qtnSL','katalogU','katalog','tlSer']],['INCENTIVE',['qtnIU','qtnI','offeringU','offering','tlInc']],['DOCUMENT',['manifest','perlDok','tlDocM']],['REPORT',['groups','review','tlSchedule','seatBlock','budgetPlan']],['OUTPUT',['outGroup','outTL','outLO']],['TOUR LEADER',['tlHalper','tlPre','tlDok','tlFee']],['FOLDER',['files']],['PENGATURAN',['master','users','logs','dataio']]];
-const TITLE={dashboard:'Dashboard',manifest:'Manifest per Grup',perlDok:'Perlengkapan & Dokumen',outGroup:'Report per Grup',outTL:'Tour Leader Report',outLO:'Land Operator Report',master:'Master Data',users:'Kelola User',logs:'Log Aktivitas',dataio:'Impor / Ekspor Data'};
+const NAV=[['',['dashboard']],['PRODUCT',['qtnSU','qtnSL','katalogU','katalog','tlSer']],['INCENTIVE',['qtnIU','qtnI','offeringU','offering','tlInc']],['DOCUMENT',['manifest','perlDok','tlDocM']],['REPORT',['groups','review','tlSchedule','seatBlock','budgetPlan','perlStok']],['OUTPUT',['outGroup','outTL','outLO']],['TOUR LEADER',['tlHalper','tlPre','tlDok','tlFee']],['FOLDER',['files']],['PENGATURAN',['master','users','logs','dataio']]];
+const TITLE={dashboard:'Dashboard',perlStok:'Perlengkapan',manifest:'Manifest per Grup',perlDok:'Perlengkapan & Dokumen',outGroup:'Report per Grup',outTL:'Tour Leader Report',outLO:'Land Operator Report',master:'Master Data',users:'Kelola User',logs:'Log Aktivitas',dataio:'Impor / Ekspor Data'};
 const SUPERONLY=['users','logs','dataio'];
 let cur='dashboard',q='',OPEN={},QCUR=null,LST={};
 const ttl=id=>TITLE[id]||SS(id)?.title||id;
@@ -550,6 +550,18 @@ function pdDetail(g){const P=DB.master.perlengkapan,D=DB.master.dokumen,pk=DB.pe
  $('main').querySelectorAll('[data-dk]').forEach(c=>c.onchange=()=>{const[i,x]=c.dataset.dk.split('|');const m=M[i];m.dok=m.dok||{};m.dok[x]=c.checked;save();render()});
  $('main').querySelectorAll('[data-all]').forEach(a=>a.onclick=()=>{const x=D[a.dataset.all],on=!M.every(m=>m.dok?.[x]);M.forEach(m=>{m.dok=m.dok||{};m.dok[x]=on});save();render()})}
 
+// ================= STOK PERLENGKAPAN =================
+const stokK=x=>'stok|'+x,pplG=g=>Math.max((DB.manifest[g.id]||[]).length,n(g.actualSeat));
+function perlStok(){const P=DB.master.perlengkapan||[],td=new Date();td.setHours(0,0,0,0);
+ const G=rows('groups').filter(g=>g.status!='Cancel'),dep=g=>{const d=dOf(g.tglBerangkat);return d&&d<=td};
+ const use=(x,f)=>G.filter(f).reduce((a,g)=>a+((DB.perl[g.id]||{})[x]?pplG(g):0),0);
+ const Gd=G.filter(dep).sort(byDep('tglBerangkat')).reverse();
+ $('main').innerHTML=`<header><div><h2>Perlengkapan</h2><small>Stok perlengkapan dan total yang terpakai · terpakai dihitung otomatis dari grup yang sudah berangkat</small></div></header>
+ <div class="note"><b>Terpakai</b> = jumlah pax grup yang sudah berangkat dan item itu dicentang di Perlengkapan &amp; Dokumen (1 item per peserta). <b>Rencana</b> = kebutuhan grup yang belum berangkat. <b>Sisa</b> = Stok − Terpakai. Daftar item diatur di PENGATURAN → Master Data.</div>`+
+ tb(['Perlengkapan','Stok','Terpakai','Sisa','Rencana (belum berangkat)','Sisa setelah rencana'],P.map(x=>{const st=n(DB.tldone[stokK(x)]),u=use(x,dep),r=use(x,g=>!dep(g)),sa=st-u,sr=sa-r,c=v=>v<0?'color:var(--s-can);font-weight:700':'';return`<tr><td><b>${esc(x)}</b></td><td><input type="number" min="0" data-stok="${esc(x)}" value="${DB.tldone[stokK(x)]??''}" style="width:110px;padding:8px;font-size:14px"></td><td>${u}</td><td style="${c(sa)}">${sa}</td><td>${r}</td><td style="${c(sr)}">${sr}</td></tr>`}))+
+ `<h3>Pemakaian per grup yang sudah berangkat</h3>`+tb(['Destinasi','Berangkat','Pax','Item perlengkapan dipakai'],Gd.map(g=>{const pk=DB.perl[g.id]||{},L=P.filter(x=>pk[x]);return`<tr><td><b>${esc(g.destinasi)}</b><br><small>${esc(g.periode)}</small></td><td>${fdate(g.tglBerangkat)}</td><td>${pplG(g)}</td><td>${L.length?esc(L.join(', ')):'<small>belum ada yang dicentang</small>'}</td></tr>`}));
+ $('main').querySelectorAll('[data-stok]').forEach(i=>i.onchange=()=>{DB.tldone[stokK(i.dataset.stok)]=i.value===''?'':n(i.value);save();perlStok();toast('Stok diperbarui')})}
+
 // ================= MANIFEST =================
 const MF=[['nama','Nama (sesuai paspor)'],['gender','L/P'],['dob','Tgl lahir'],['paspor','No paspor'],['exp','Exp paspor'],['kamar','Kamar'],['ket','Keterangan']];
 function gpick(t,sub,body){const G=[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan)));
@@ -712,7 +724,7 @@ function dataio(){$('main').innerHTML=`<header><div><h2>Impor / Ekspor Data</h2>
   const n=ARR.reduce((a,c)=>a+(o[c]?.length||0),0);confirmBox(`Impor ${n} dokumen ke database? Dokumen dengan ID sama akan ditimpa.`,'Impor',async()=>{$('ims').textContent='Mengimpor…';try{const r=await FBX.importJSON(o,p=>$('ims').textContent='Mengimpor… '+p);$('ims').innerHTML='✅ Selesai: '+r+' dokumen diimpor.'}catch(e){$('ims').innerHTML='<span style="color:var(--s-can)">Gagal: '+esc(e.message)+'</span>'}})}}
 
 // ================= START =================
-const PAGES={dashboard:dash,groups:monthRep,review:afterTrip,manifest,perlDok,outGroup,outTL:()=>agg('Tour Leader Report','tourLeader','skorTL','plusTL','minusTL'),outLO:()=>agg('Land Operator Report','landOperator','skorLO','plusLO','minusLO'),master,users,logs,dataio};
+const PAGES={dashboard:dash,perlStok,groups:monthRep,review:afterTrip,manifest,perlDok,outGroup,outTL:()=>agg('Tour Leader Report','tourLeader','skorTL','plusTL','minusTL'),outLO:()=>agg('Land Operator Report','landOperator','skorLO','plusLO','minusLO'),master,users,logs,dataio};
 const MOB=()=>{try{return matchMedia('(max-width:700px)').matches}catch(e){return false}};
 if(MOB())document.body.classList.add('hs');else try{if(localStorage.getItem('whi-hs')==='1')document.body.classList.add('hs')}catch(e){}
 $('navtg').onclick=()=>{const h=document.body.classList.toggle('hs');if(!MOB())try{localStorage.setItem('whi-hs',h?'1':'0')}catch(e){}};
