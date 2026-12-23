@@ -263,11 +263,12 @@ function ensure(d){ARR.forEach(c=>d[c]=d[c]||[]);d.manifest=d.manifest||{};d.per
   const s=new Set();src.forEach(([c,k])=>(d[c]||[]).forEach(r=>{const v=r[k];if(v)s.add(String(v).trim())}));d.master[m]=[...s].sort()});return d}
 function toast(m,err){const t=document.createElement('div');t.textContent=m;if(err)t.className='err';$('toast').appendChild(t);setTimeout(()=>t.remove(),err?9000:2600)}
 /* Jadwal TL otomatis: tiap grup yang sudah punya Tour Leader dibuatkan baris (id tetap tl_<id grup>); baris manual tidak disentuh */
+function syncPax(){let ch=0;rows('productHighlight').forEach(r=>{if(!r.qRef)return;const q=rows('product').find(x=>x.id==r.qRef);if(!q)return;const n=parseInt(q.totalSeat);if(n>0&&+r.pax!==n){r.pax=n;ch++}});return ch}
 function syncTL(){if(!DB||!DB.groups)return 0;let ch=0;const want=new Map();
  DB.groups.forEach(g=>{if(!g||!g.tourLeader)return;const tgl=g.periode||(g.tglBerangkat?fdate(g.tglBerangkat)+(g.tglPulang?' – '+fdate(g.tglPulang):''):'');want.set('tl_'+g.id,{paket:g.destinasi||'',bulan:g.bulan||'',tanggal:tgl,seat:g.blockingSeat||g.actualSeat||'',maskapai:g.airlines||'',tourLeader:g.tourLeader,status:g.status=='Cancel'?'CANCEL':'CONFIRM',grupId:g.id,auto:true})});
  DB.tlSchedule=DB.tlSchedule||[];want.forEach((w,id)=>{const r=DB.tlSchedule.find(x=>x.id==id);if(!r){DB.tlSchedule.push({...w,id,ord:-Date.now()});ch++}else Object.keys(w).forEach(k=>{if(r[k]!==w[k]){r[k]=w[k];ch++}})});
  const n0=DB.tlSchedule.length;DB.tlSchedule=DB.tlSchedule.filter(r=>!r.auto||want.has(r.id));ch+=n0-DB.tlSchedule.length;if(ch)sortCol('tlSchedule');return ch}
-function save(){syncTL();if(window.APP_HOOKS)window.APP_HOOKS.save();return true}
+function save(){syncTL();syncPax();if(window.APP_HOOKS)window.APP_HOOKS.save();return true}
 function addMaster(m,v){v=String(v||'').trim();if(!m||!v)return;const L=DB.master[m]=DB.master[m]||[];if(!L.includes(v)){L.push(v);L.sort()}}
 // label untuk log aktivitas
 const COLMENU={groups:'Monthly Report',push:'Push Selling',release:'Produk Release',product:'Quotation',productHighlight:'Itinerary',offering:'Offering',review:'Report After Trip',files:'Penawaran LA & Invoice',tlSchedule:'Jadwal Tour Leader',seatBlock:'Seat Block',budgetPlan:'Budget Plan',tlData:'Tour Leader',manifest:'Manifest',perl:'Perlengkapan',tldone:'Timelimit',master:'Master Data'};
@@ -378,9 +379,10 @@ function bpImport(init){const f=$('f'),g=f.querySelector('.grid'),L=rows('produc
   if(dn){addMaster('destinasi',dn);}set('destinasi',dn);set('tanggal',fdate(p.tanggal)+(p.tglPulang?' – '+fdate(p.tglPulang):''));if(air){addMaster('airline',air);set('airlines',air)}
   set('kategori',p.tipe=='Incentive'?'Incentive':(p.kategori||'Leisure'));set('blockingSeat',r.seat);set('marginGroup',r.perPax);set('marginAddOn',r.add);toast('Angka dari Quotation dimasukkan ✓ — cek dan sesuaikan')}}
 /* ambil data dari Quotation: produk, tanggal, pax, penerbangan, jumlah hari */
-function qImport(s){const f=$('f'),g=f.querySelector('.grid'),L=rows('product').filter(p=>p.tipe=='Series'&&(p.kategori||'Leisure')==s.fix.kategori).sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
- g.insertAdjacentHTML('afterbegin',`<label class="wide">Ambil data dari Quotation (opsional)<select id="qimp"><option value="">${L.length?'— pilih quotation —':'(belum ada quotation untuk kategori ini)'}</option>${L.map(p=>`<option value="${p.id}">${esc(p.produk||'(tanpa nama)')} · ${esc(fdate(p.tanggal)||'tgl ?')}</option>`).join('')}</select></label>`);
- $('qimp').onchange=e=>{const p=L.find(x=>x.id==e.target.value);if(!p)return;const E=f.elements,fire=el=>['input','change'].forEach(v=>el.dispatchEvent(new Event(v,{bubbles:true})));
+function qImport(s,init){const edit=!!init.id,f=$('f'),g=f.querySelector('.grid'),L=rows('product').filter(p=>p.tipe=='Series'&&(p.kategori||'Leisure')==s.fix.kategori).sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')));
+ g.insertAdjacentHTML('afterbegin',`<label class="wide">${edit?'Tautkan ke Quotation (Total pax ikut otomatis)':'Ambil data dari Quotation (opsional)'}<select id="qimp"><option value="">${L.length?'— pilih quotation —':'(belum ada quotation untuk kategori ini)'}</option>${L.map(p=>`<option value="${p.id}" ${p.id==init.qRef?'selected':''}>${esc(p.produk||'(tanpa nama)')} · ${esc(fdate(p.tanggal)||'tgl ?')}</option>`).join('')}</select></label>`);
+ $('qimp').onchange=e=>{const p=L.find(x=>x.id==e.target.value);if(!p){init.qRef='';return}init.qRef=p.id;const E=f.elements,fire=el=>['input','change'].forEach(v=>el.dispatchEvent(new Event(v,{bubbles:true})));
+  if(edit){const pax=parseInt(p.totalSeat);if(pax&&E.pax){E.pax.value=pax;if(E.pax.classList.contains('nm'))E.pax.value=fmtN(pax)}toast('Quotation ditautkan. Total pax akan mengikuti quotation.');return}
   E.produk.value=p.produk||'';
   if(p.tanggal){const w=E.tglBerangkat.closest('.dtw'),x=w.querySelector('.dtx');x.value=i2d(p.tanggal);fire(x)}
   const pax=parseInt(p.totalSeat);if(pax&&E.pax){E.pax.value=pax;if(E.pax.classList.contains('nm'))E.pax.value=fmtN(pax)}
@@ -394,7 +396,7 @@ function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON
  $('modal').innerHTML=`<div class="modal"><form id="f"><h3>${init.id?'Ubah':'Input'} ${s.title}</h3><div class="grid">${s.fields.filter(f=>!f.ro).map(f=>(f.sec?`<div class="sech">${f.sec}</div>`:'')+(f.type=='flights'||f.type=='days'||f.type=='prices'?`<div class="wide fld">${f.l}${inp({...f,_old:f.type=='days'?init.itinerary:init.flight},init[f.k])}</div>`:`<label class="${f.type=='textarea'||f.type=='img'?'wide':''}${f.brk?' brk':''}">${f.l}${f.req?' *':''}${inp(f.type=='file'?{...f,_n:init[f.k+'_n']}:f,init[f.k])}</label>`)).join('')}</div><div class="btns">${K=='product'?`<button type="button" id="x" class="ico" title="Batal">${ic('x')}</button><button class="pri bi">${ic('check')}Simpan</button>`:'<button type="button" id="x">Batal</button><button class="pri">Simpan</button>'}</div></form></div>`;
  $('f').querySelectorAll('[data-combo]').forEach(el=>el.onchange=()=>{const t=el.nextElementSibling;t.style.display=el.value=='__new'?'':'none';if(el.value=='__new')t.focus()});
  bindDates($('f'));bindSeats($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
-  if(K=='productHighlight'&&!init.id&&s.fix&&s.fix.kategori)qImport(s);
+  if(K=='productHighlight'&&s.fix&&s.fix.kategori)qImport(s,init);
   {const pe=$('f').elements.pnr;if(pe)pe.placeholder='mis. 17ZS23';if(pe&&K=='product'){const dl=document.createElement('datalist');dl.id='pnrdl';dl.innerHTML=rows('seatBlock').filter(r=>r.pnr).map(r=>`<option value="${esc(r.pnr)}">${esc(r.airline||'')}</option>`).join('');pe.setAttribute('list','pnrdl');pe.after(dl);const hi=document.createElement('small');hi.className='pnrh';dl.after(hi);const sh=()=>{const v=pnrN(pe.value),s=sbFind(v);hi.innerHTML=v?(s?sbInfo(s):'PNR ini belum ada di menu Seat Block'):'';hi.style.color=v&&!s?'var(--s-can)':'var(--mute)'};pe.addEventListener('input',sh);sh()}if(pe)pe.addEventListener('input',()=>{const a=pe.selectionStart;pe.value=pe.value.toUpperCase();try{pe.setSelectionRange(a,a)}catch(e){}})}
   if(K=='productHighlight')kodeAuto(init);
   if(K=='budgetPlan')bpImport(init);
@@ -686,5 +688,5 @@ try{const mo=new MutationObserver(()=>{if(MOB())cardTbl($('main'))});mo.observe(
  const mo2=new MutationObserver(()=>{if(MOB())cardTbl($('modal'))});mo2.observe($('modal'),{childList:true,subtree:true})}catch(e){}
 window.APP={DB,ARR,get ME(){return ME},setMe(m){ME=m},sort:sortCol,label:logLabel,flabel:fieldLabel,fvalue:fieldValue,menu:COLMENU,
  start(){ensure(DB);ARR.forEach(sortCol);started=true;save();backfillKode();render()},
- refresh(){if(!started)return;backfillKode();if(syncTL())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
+ refresh(){if(!started)return;backfillKode();if(syncTL()|syncPax())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
  setSync(t){SYNC=t;const e=$('syncst');if(e)e.textContent=t}};
