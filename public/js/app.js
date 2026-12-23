@@ -332,8 +332,8 @@ function fmt(v,f){if(f.type=='tlin'){const[a,b]=String(v||'|').split('|');return
  if(f.type=='status')return badge(v);if(f.type=='group')return esc(glab(gById(v)));if(f.type=='date')return fdate(v);
  if(f.type=='number'&&/harga|margin|nominal/i.test(f.k))return rp(v);return esc(v)}
 function mod(s){const K=s.col||s.id,cols=s.fields.filter(f=>f.list),all=rows(K).filter(r=>(!s.only||s.only(r))&&(!s.fix||Object.keys(s.fix).every(k=>(r[k]??(s.dflt&&s.dflt[k]))==s.fix[k]))),
- grp=K=='product'||K=='productHighlight',dk=K=='product'?'tanggal':'tglBerangkat',yOf=r=>{const d=dOf(r[dk]);return d?d.getFullYear():null},mOf=r=>{const d=dOf(r[dk]);return d?d.getMonth():null},
- Yrs=grp?[...new Set(all.map(yOf).filter(v=>v!=null))].sort((a,b)=>b-a):[],G=grp?(LST[K]=LST[K]||{y:0,m:12}):null;
+ grp=K=='product'||K=='productHighlight'||!!s.only,dk=K=='product'?'tanggal':'tglBerangkat',yOf=r=>{const d=dOf(r[dk]);return d?d.getFullYear():null},mOf=r=>{const d=dOf(r[dk]);return d?d.getMonth():null},
+ Yrs=grp?[...new Set(all.map(yOf).filter(v=>v!=null))].sort((a,b)=>b-a):[],G=grp?(LST[s.id]=LST[s.id]||{y:0,m:12}):null;
  const EY=grp?(G.y||(Yrs.length?Yrs[0]:new Date().getFullYear())):0
  const inY=grp?all.filter(r=>EY==-1||yOf(r)==EY||yOf(r)==null):all,
  base=!grp||q?all:G.m==12?inY:G.m==13?all.filter(r=>yOf(r)==null):inY.filter(r=>mOf(r)==G.m),
@@ -353,7 +353,7 @@ function mod(s){const K=s.col||s.id,cols=s.fields.filter(f=>f.list),all=rows(K).
  $('main').querySelectorAll('[data-d]').forEach(a=>a.onclick=()=>confirmBox('Hapus data ini?','Hapus',()=>{DB[K]=rows(K).filter(r=>r.id!=a.dataset.d);save();render()}))}
 function confirmBox(msg,yes,fn){$('modal').innerHTML=`<div class="modal"><div class="box" style="max-width:420px"><h3>${esc(msg)}</h3><div class="btns"><button id="no">Batal</button><button class="pri" id="ya">${yes}</button></div></div></div>`;$('no').onclick=()=>$('modal').innerHTML='';$('ya').onclick=()=>{$('modal').innerHTML='';fn()}}
 const optList=(L,v)=>{const a=[...L.map(String)];if(v!==''&&v!=null&&!a.includes(String(v)))a.unshift(String(v));return a};
-function gOptions(v){return[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan))).map(g=>`<option value="${g.id}" ${g.id==v?'selected':''}>${esc(g.tahun||'')} · ${esc((g.bulan||'').slice(0,3))} · ${esc(glab(g))}${g.status=='Cancel'?' (Cancel)':''}</option>`).join('')}
+function gOptions(v,L){return[...(L||rows('groups'))].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan))).map(g=>`<option value="${g.id}" ${g.id==v?'selected':''}>${esc(g.tahun||'')} · ${esc((g.bulan||'').slice(0,3))} · ${esc(glab(g))}${g.status=='Cancel'?' (Cancel)':''}</option>`).join('')}
 function inp(f,v){v=v??'';const nm=`name="${f.k}"`;
  if(f.type=='select')return`<select ${nm}><option></option>${optList(f.opt,v).map(o=>`<option ${String(o)==String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
  if(f.type=='status')return`<select ${nm}><option></option>${optList(ST,v).map(o=>`<option ${o==v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
@@ -532,13 +532,19 @@ function pdStat(g){const P=DB.master.perlengkapan,D=DB.master.dokumen,pk=DB.perl
  const done=pd+dd,tot=P.length+dt;return{pd,pt:P.length,dd,dt,st:done==0?'Belum':done>=tot?'Done':'Proses'}}
 const frac=(a,b)=>`<b>${a}</b>/${b}`;
 let gsel='',PY=0,PM=-1;
+/* tab Tahun + Bulan (seperti di Quotation / Itinerary) untuk daftar grup */
+function ymTabs(key,list){const st=LST[key]=LST[key]||{y:0,m:12},dd=g=>dOf(g.tglBerangkat),yr=g=>{const d=dd(g);return d?d.getFullYear():(n(g.tahun)||null)},mo=g=>{const d=dd(g);if(d)return d.getMonth();const i=BL.indexOf(g.bulan);return i>=0?i:null};
+ const Y=[...new Set(list.map(yr).filter(v=>v))].sort((a,b)=>b-a),EY=st.y||(Y[0]||new Date().getFullYear()),inY=list.filter(g=>EY==-1||yr(g)==EY||yr(g)==null);
+ const out=q?list:st.m==12?inY:st.m==13?list.filter(g=>yr(g)==null):inY.filter(g=>mo(g)==st.m);
+ const html=`<div class="tabs"><select data-ymy style="width:auto"><option value="-1" ${EY==-1?'selected':''}>Semua tahun</option>${[...new Set([...Y,EY].filter(v=>v>0))].sort((a,b)=>b-a).map(y=>`<option ${y==EY?'selected':''}>${y}</option>`).join('')}</select>${[...BL.map(b=>b.slice(0,3)),'Semua','Tanpa tgl'].map((b,i)=>{const c=i<12?inY.filter(g=>mo(g)==i).length:i==12?inY.length:list.filter(g=>yr(g)==null).length;return`<button data-ymm="${i}" class="${i==st.m?'pri':''}" ${c||i==st.m?'':'style="opacity:.55"'}>${b}${c?` (${c})`:''}</button>`}).join('')}</div>`;
+ return{html,out:[...out].sort(byDep('tglBerangkat')),bind(fn){const m=$('main');m.querySelectorAll('[data-ymy]').forEach(e=>e.onchange=()=>{st.y=+e.value;fn()});m.querySelectorAll('[data-ymm]').forEach(b=>b.onclick=()=>{st.m=+b.dataset.ymm;fn()})}}}
 function perlDok(){const now=new Date();if(!PY){PY=now.getFullYear();PM=now.getMonth()}
  const g=gsel&&gById(gsel);if(g)return pdDetail(g);
- const G=rows('groups').filter(inMonth(PY,PM)).filter(x=>x.status!='Cancel');
- $('main').innerHTML=`<header><div><h2>Checklist Syarat Visa</h2><small>Ceklis perlengkapan per grup + dokumen per peserta · status otomatis</small></div><div style="display:flex;gap:6px">${ymsel(PY,PM,'pd')}</div></header>
+ const YM=ymTabs('perlDok',rows('groups').filter(x=>x.status!='Cancel')),G=YM.out;
+ $('main').innerHTML=`<header><div><h2>Checklist Syarat Visa</h2><small>Ceklis perlengkapan per grup + dokumen per peserta · status otomatis</small></div></header>${YM.html}
  <div class="note">Status: <b>Belum</b> = belum ada yang dicentang · <b>Proses</b> = sebagian · <b>Done</b> = semua perlengkapan & dokumen semua peserta lengkap. Daftar item bisa diubah di PENGATURAN → Master Data.</div>`+
  tb(['Destinasi','Berangkat','Pax','Perlengkapan','Dokumen peserta','Status',''],G.map(x=>{const p=pdStat(x);return`<tr><td><b>${esc(x.destinasi)}</b><br><small>${esc(x.periode)}</small></td><td>${fdate(x.tglBerangkat)}</td><td>${n(x.actualSeat)}</td><td>${frac(p.pd,p.pt)}</td><td>${frac(p.dd,p.dt)}</td><td>${pbadge(p.st)}</td><td><button class="sm pri" data-open="${x.id}">Buka ceklis</button></td></tr>`}));
- $('pdy').onchange=e=>{PY=+e.target.value;render()};$('pdm').onchange=e=>{PM=+e.target.value;render()};
+ YM.bind(render);
  $('main').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{gsel=b.dataset.open;render()})}
 function pdDetail(g){const P=DB.master.perlengkapan,D=DB.master.dokumen,pk=DB.perl[g.id]=DB.perl[g.id]||{},M=DB.manifest[g.id]=DB.manifest[g.id]||[],p=pdStat(g);
  $('main').innerHTML=`<header><div><a id="bk">← Kembali ke daftar</a><h2>${esc(g.destinasi)} <small style="font-size:1rem">${esc(g.periode)}</small></h2><small>Pax ${n(g.actualSeat)} · Peserta di manifest ${M.length}</small></div><div>${pbadge(p.st)}</div></header>
@@ -564,9 +570,9 @@ function perlStok(){const P=DB.master.perlengkapan||[],td=new Date();td.setHours
 
 // ================= MANIFEST =================
 const MF=[['nama','Nama (sesuai paspor)'],['gender','L/P'],['dob','Tgl lahir'],['paspor','No paspor'],['exp','Exp paspor'],['kamar','Kamar'],['ket','Keterangan']];
-function gpick(t,sub,body){const G=[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan)));
- $('main').innerHTML=`<header><div><h2>${t}</h2><small>${sub}</small></div></header><select id="gs" style="max-width:640px;margin-bottom:14px"><option value="">— pilih grup —</option>${gOptions(gsel)}</select><div id="gb"></div>`;
- $('gs').onchange=e=>{gsel=e.target.value;render()};const g=gById(gsel);if(g)body(g,$('gb'))}
+function gpick(t,sub,body){const YM=ymTabs('gp_'+cur,rows('groups'));const G=[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan)));
+ $('main').innerHTML=`<header><div><h2>${t}</h2><small>${sub}</small></div></header>${YM.html}<select id="gs" style="max-width:640px;margin-bottom:14px"><option value="">— pilih grup —</option>${gOptions(gsel,[...YM.out,...(gById(gsel)&&!YM.out.includes(gById(gsel))?[gById(gsel)]:[])])}</select><div id="gb"></div>`;
+ YM.bind(render);$('gs').onchange=e=>{gsel=e.target.value;render()};const g=gById(gsel);if(g)body(g,$('gb'))}
 function manifest(){gpick('Manifest & Roominglist Group','Data peserta per grup + ceklis dokumen',(g,el)=>{const M=DB.manifest[g.id]=DB.manifest[g.id]||[],D=DB.master.dokumen;
  el.innerHTML=`<div class="note">${esc(glab(g))} · Seat ${n(g.actualSeat)}/${n(g.blockingSeat)} · Peserta di manifest: <b>${M.length}</b> · Status dokumen: ${pbadge(pdStat(g).st)}</div>`+
  tb(['#',...MF.map(x=>x[1]),...D,''],M.map((p,i)=>`<tr><td>${i+1}</td>${MF.map(([k])=>`<td>${k=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:`${k=='dob'||k=='exp'?dtIn(`data-i="${i}" data-k="${k}"`,p[k],0):`<input data-i="${i}" data-k="${k}" value="${esc(p[k])}">`}`}</td>`).join('')}${D.map(x=>`<td><input type="checkbox" data-dk="${i}|${esc(x)}" ${p.dok?.[x]?'checked':''}></td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`))+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
