@@ -225,7 +225,7 @@ const sel=o=>({type:'select',opt:o}),cb=m=>({type:'combo',m});
 const F=(k,l,x={})=>({k,l,...x});
 const tlG=k=>r=>r.id+'|'+(r[k]||'');
 const tlSerF=[F('destinasi','Destinasi',{list:1}),F('periode','Tanggal',{list:1}),F('status','Status',{type:'status',list:1}),
- F('tlDp','Timelimit Deposit',{type:'tlin',ro:1,list:1,calc:tlG('tlDp')}),F('tlNameIn','Timelimit Namelist',{type:'tlin',ro:1,list:1,calc:tlG('tlNameIn')}),F('tlFp','Timelimit Fullpayment LO',{type:'tlin',ro:1,list:1,calc:tlG('tlFp')}),F('tlTtl','Timelimit Issued Ticket',{type:'tlin',ro:1,list:1,calc:tlG('tlTtl')})];
+ F('tlDp','Timelimit Deposit',{type:'tlin',ro:1,list:1,calc:tlG('tlDp')}),F('tlNameIn','Timelimit Namelist',{type:'tlin',ro:1,list:1,calc:tlG('tlNameIn')}),F('tlTtl','Timelimit Issued Ticket',{type:'tlin',ro:1,list:1,calc:tlG('tlTtl')}),F('tlFp','Timelimit Fullpayment OPERATOR',{type:'tlin',ro:1,list:1,calc:tlG('tlFp')})];
 const tlRel=r=>r.status!='Cancel';
 const S=[
 {id:'qtnSU',col:'product',fix:{tipe:'Series',kategori:'Umroh'},title:'Quotation Series Umroh',sheet:'SERIES – QUOTATION',fields:[F('produk','Produk',{list:1,req:1}),F('pic','PIC',{...cb('pic'),list:1}),F('totalSeat','Total Seat',{list:1,seat:1}),F('tanggal','Tgl Berangkat',{type:'date',list:1,brk:1}),F('tglPulang','Tgl Pulang',{type:'date',list:1}),F('aprStatus','Approval',{type:'apr',ro:1,list:1}),F('specialReq','Special Req'),F('pnr','Kode PNR',{brk:1}),F('_sb','Seat Block (booked / block)',{ro:1,list:1,calc:sbCalc}),F('_it','Itinerary',{ro:1,list:1,calc:itOf,type:'ck2'}),F('flights','Flight Details',{type:'flights'})]},
