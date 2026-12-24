@@ -289,7 +289,7 @@ const pulOf=r=>{const g=grpOfIt(r);if(g&&dOf(g.tglPulang))return g.tglPulang;con
 const hpIt=r=>handPul(pulOf(r));
 /* Itinerary Series Umroh memakai template yang sama dengan Leisure (hanya kategori berbeda) */
 {const i=S.findIndex(s=>s.id=='katalogU'),k=S.find(s=>s.id=='katalog');if(i>=0&&k)S[i]={...k,id:'katalogU',fix:{kategori:'Umroh'},dflt:{kategori:'Umroh'},title:'Itinerary Series Umroh'};const ui=S[i].fields.findIndex(f=>f.k=='pax');S[i].fields=[...S[i].fields];S[i].fields.splice(ui>=0?ui+1:S[i].fields.length,0,F('_hp','TL Handling Pulang (H-1)',{ro:1,list:1,type:'date',calc:hpIt}))}
-{const kl=S.find(s=>s.id=='katalog'),ku=S.find(s=>s.id=='katalogU');[['offeringU',ku,'Umroh'],['offering',kl,'Leisure']].forEach(([id,src,kat])=>{const x=S.findIndex(s=>s.id==id);if(x<0||!src)return;S[x]={...src,id,col:'offering',fix:{kategori:kat},dflt:id=='offering'?{kategori:kat}:undefined,title:S[x].title,sheet:'OFFERING',fields:src.fields.filter(f=>f.k!='_hp')}})}
+{const kl=S.find(s=>s.id=='katalog'),ku=S.find(s=>s.id=='katalogU');[['offeringU',ku,'Umroh'],['offering',kl,'Leisure']].forEach(([id,src,kat])=>{const x=S.findIndex(s=>s.id==id);if(x<0||!src)return;S[x]={...src,id,col:'offering',fix:{kategori:kat},dflt:id=='offering'?{kategori:kat}:undefined,title:S[x].title,sheet:'OFFERING',fields:src.fields.filter(f=>f.k!='_hp').map(f=>f.k=='status'?{...f,...sel(['AVAILABLE','OFFERING','GO AHEAD','CANCEL'])}:f)}})}
 
 // ================= DATABASE (disinkronkan ke Firestore oleh main.js) =================
 const ARR=['groups','push','release','product','productHighlight','offering','review','files','tlSchedule','seatBlock','budgetPlan','tlData'];
