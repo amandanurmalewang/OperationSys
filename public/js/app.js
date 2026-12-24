@@ -607,7 +607,7 @@ function perlStok(){const P=DB.master.perlengkapan||[],td=new Date();td.setHours
  $('main').querySelectorAll('[data-stok]').forEach(i=>i.onchange=()=>{DB.tldone[stokK(i.dataset.stok)]=i.value===''?'':n(i.value);save();perlStok();toast('Stok diperbarui')})}
 
 // ================= MANIFEST =================
-const MF=[['nama','Nama (sesuai paspor)'],['gender','L/P'],['dob','Tgl lahir'],['paspor','No paspor'],['exp','Exp paspor'],['kamar','Kamar'],['kamarNo','No. Kamar'],['ket','Keterangan']];
+const MF=[['nama','Nama (sesuai paspor)'],['gender','L/P'],['dob','Tgl lahir'],['paspor','No paspor'],['exp','Exp paspor'],['kel','Keluarga'],['kamar','Kamar'],['kamarNo','No. Kamar'],['seat','Seat Assignment'],['optional','Optional'],['ket','Remarks']];
 const ROOM_L=['SingleSupp','Double','Twin','Triple','CNB'],ROOM_U=['Quad','Triple','Double','Quint'],roomOpts=g=>g.kategori=='Umroh'?ROOM_U:ROOM_L;
 /* nilai lama (mis. "TRIPLE 1", "SINGLE") dirapikan ke pilihan dropdown + nomor kamar */
 function roomNorm(g,M){let ch=0;const O=roomOpts(g),al={SINGLE:'SingleSupp',SINGLESUPP:'SingleSupp','SINGLE SUPP':'SingleSupp',CHILD:'CNB'};M.forEach(p=>{const v=String(p.kamar||'').trim();if(!v||O.includes(v))return;const m=v.match(/^(.*?)(?:\s+(\d+))?$/),t=m[1].trim().toUpperCase(),c=al[t]||O.find(o=>o.toUpperCase()==t);if(c&&O.includes(c)){p.kamar=c;if(m[2]&&!p.kamarNo)p.kamarNo=m[2];ch++}});return ch}
@@ -617,11 +617,22 @@ function gpick(t,sub,body){const YM=ymTabs('gp_'+cur,rows('groups'));const G=[..
 /* Paspor kurang dari 6 bulan sejak tanggal berangkat (atau sudah lewat) -> peringatan */
 const pasporWarn=(g,exp)=>{const d=dOf(g.tglBerangkat),e=dOf(exp);if(!d||!e)return false;const lim=new Date(d);lim.setMonth(lim.getMonth()+6);return e<lim};
 const pwHtml=(g,exp,i)=>`<small data-pw="${i}" style="display:${pasporWarn(g,exp)?'block':'none'};color:var(--s-can);font-weight:800;margin-top:4px">Passport Expired</small>`;
-function manifest(){gpick('Manifest & Roominglist Group','Data peserta dan pembagian kamar per grup',(g,el)=>{const M=DB.manifest[g.id]=DB.manifest[g.id]||[];if(roomNorm(g,M))save();
- el.innerHTML=`<div class="note">${esc(glab(g))} · Seat ${n(g.actualSeat)}/${n(g.blockingSeat)} · Peserta di manifest: <b>${M.length}</b></div>`+
- tb(['#',...MF.map(x=>x[1]),''],M.map((p,i)=>`<tr><td>${i+1}</td>${MF.map(([k])=>`<td>${k=='kamar'?`<select data-i="${i}" data-k="kamar" style="min-width:120px"><option></option>${optList(roomOpts(g),p.kamar).map(o=>`<option ${p.kamar==o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:k=='kamarNo'?`<input type="number" min="1" data-i="${i}" data-k="kamarNo" value="${esc(p.kamarNo||'')}" style="width:76px">`:k=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:`${k=='dob'||k=='exp'?dtIn(`data-i="${i}" data-k="${k}"`,p[k],0)+(k=='exp'?pwHtml(g,p[k],i):''):`<input data-i="${i}" data-k="${k}" value="${esc(p[k])}">`}`}</td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`))+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
+function manifest(){gpick('Manifest & Roominglist Group','Data peserta, pembagian keluarga / kamar, seat, dan optional per grup',(g,el)=>{const M=DB.manifest[g.id]=DB.manifest[g.id]||[];if(roomNorm(g,M))save();
+ /* urutan tampil: dikelompokkan per Keluarga (kalau diisi) atau per No. Kamar; yang belum diberi nomor di bagian bawah */
+ const bk=p=>p.kel?'F'+p.kel:p.kamarNo?'K'+p.kamarNo+'|'+(p.kamar||''):'',bn=p=>n(p.kel||p.kamarNo),ord=M.map((p,i)=>i).sort((a,b)=>{const A=bk(M[a]),B=bk(M[b]);if(!A&&!B)return a-b;if(!A)return 1;if(!B)return-1;return bn(M[a])-bn(M[b])||(A<B?-1:A>B?1:0)||a-b});
+ const COL=['#38bdf8','#f59e0b','#34d399','#f472b6','#a78bfa','#fb923c'],NC=MF.length+2;let seq=0,rowsH=[],cur=null,ci=-1,blocks={};
+ ord.forEach(i=>{const k=bk(M[i]);if(k)(blocks[k]=blocks[k]||[]).push(M[i])});
+ ord.forEach(i=>{const p=M[i],k=bk(p);if(k!==cur){cur=k;if(k){ci++;const B=blocks[k],rm={};B.forEach(q=>{if(q.kamarNo){const key=q.kamarNo+'|'+(q.kamar||'');(rm[key]=rm[key]||{t:q.kamar||'',no:q.kamarNo,c:0}).c++}});
+   const rs=Object.entries(rm).sort((a,b)=>n(a[1].no)-n(b[1].no)).map(([k,v])=>`${v.t||'Kamar'} ${v.no} (${v.c} org)`).join(' · ');
+   rowsH.push(`<tr><td colspan="${NC}" style="background:var(--soft);border-left:5px solid ${COL[ci%COL.length]};font-weight:700;padding:8px 12px">${p.kel?'Keluarga '+esc(p.kel):(p.kamar||'Kamar')+' '+esc(p.kamarNo)} · ${B.length} orang${rs&&p.kel?' · <span style="font-weight:600">'+esc(rs)+'</span>':''}</td></tr>`)}
+  else if(seq>0)rowsH.push(`<tr><td colspan="${NC}" style="padding:10px;background:var(--soft);font-weight:700">Belum diberi keluarga / kamar</td></tr>`)}
+  seq++;const bc=k?`style="border-left:5px solid ${COL[ci%COL.length]}"`:'';
+  rowsH.push(`<tr><td ${bc}>${seq}</td>${MF.map(([kk])=>`<td>${kk=='kamar'?`<select data-i="${i}" data-k="kamar" style="min-width:120px"><option></option>${optList(roomOpts(g),p.kamar).map(o=>`<option ${p.kamar==o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:(kk=='kamarNo'||kk=='kel')?`<input type="number" min="1" data-i="${i}" data-k="${kk}" value="${esc(p[kk]||'')}" style="width:76px">`:kk=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:kk=='dob'||kk=='exp'?dtIn(`data-i="${i}" data-k="${kk}"`,p[kk],0)+(kk=='exp'?pwHtml(g,p[kk],i):''):`<input data-i="${i}" data-k="${kk}" value="${esc(p[kk])}"${['seat','optional','ket'].includes(kk)?' style="min-width:170px"':kk=='nama'?' style="min-width:210px"':''}>`}</td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`)});
+ el.innerHTML=`<div class="note">${esc(glab(g))} · Seat ${n(g.actualSeat)}/${n(g.blockingSeat)} · Peserta di manifest: <b>${M.length}</b> · Isi <b>Keluarga</b> (nomor sama = satu keluarga) dan <b>No. Kamar</b> (nomor sama = satu kamar) supaya daftar otomatis terkelompok dan terlihat pasangan Double / Twin / Triple-nya.</div>`+
+ tb(['#',...MF.map(x=>x[1]),''],rowsH)+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
  bindDates(el);
  el.querySelectorAll('[data-k]').forEach(x=>x.addEventListener(x.tagName=='SELECT'?'change':'input',()=>{M[x.dataset.i][x.dataset.k]=x.value;if(x.dataset.k=='exp'){const w=el.querySelector('[data-pw="'+x.dataset.i+'"]');if(w)w.style.display=pasporWarn(g,x.value)?'block':'none'}save()}));
+ el.querySelectorAll('[data-k="kel"],[data-k="kamarNo"],[data-k="kamar"]').forEach(x=>x.addEventListener('change',()=>render()));
  el.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>confirmBox('Hapus peserta ini?','Hapus',()=>{M.splice(x.dataset.x,1);save();render()}));$('ap').onclick=()=>{M.push({});save();render()}})}
 
 // ================= DASHBOARD =================
