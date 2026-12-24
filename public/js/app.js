@@ -329,8 +329,8 @@ function fieldLabel(c,k){if(k=='qt')return'Quotation';if(k=='aprStatus')return'A
 function fieldValue(c,k,v){if(v===undefined||v===null||v==='')return'';if(k=='aprAt'||k=='aprReqAt')return fdt(v);if(typeof v=='string'&&v.startsWith('data:'))return'(file)';if(k=='grupId')return glab(gById(v));if(k=='days'&&Array.isArray(v))return v.length+' hari';if(k=='prices'&&Array.isArray(v))return v.map(x=>[x.l,x.v].filter(Boolean).join(' ')).join('; ');if(k=='flights'&&Array.isArray(v))return v.map(r=>[r.airline,r.no,r.sektor].filter(Boolean).join(' ')).filter(Boolean).join(' → ');if(typeof v=='boolean')return v?'Ya':'Tidak';if(typeof v=='object')return JSON.stringify(v).slice(0,140);return String(v).slice(0,140)}
 
 // ================= LAYOUT / NAV =================
-const NAV=[['',['dashboard']],['PRODUCT',['qtnSU','qtnSL','katalogU','katalog','tlSer']],['INCENTIVE',['qtnIU','qtnI','offeringU','offering','tlInc']],['DOCUMENT',['tlDocM','manifest','perlDok']],['REPORT',['groups','review','tlSchedule','seatBlock','budgetPlan','perlStok']],['OUTPUT',['outGroup','outTL','outLO']],['TOUR LEADER',['tlHalper','tlPre','tlDok','tlFee']],['FOLDER',['files']],['PENGATURAN',['master','users','logs','dataio']]];
-const TITLE={dashboard:'Dashboard',perlStok:'Perlengkapan',manifest:'Manifest & Roominglist Group',perlDok:'Checklist Syarat Visa',outGroup:'Report per Grup',outTL:'Tour Leader Report',outLO:'Land Operator Report',master:'Master Data',users:'Kelola User',logs:'Log Aktivitas',dataio:'Impor / Ekspor Data'};
+const NAV=[['',['dashboard']],['PRODUCT',['qtnSU','qtnSL','katalogU','katalog','tlSer']],['INCENTIVE',['qtnIU','qtnI','offeringU','offering','recInc','tlInc']],['DOCUMENT',['tlDocM','manifest','perlDok']],['REPORT',['groups','review','tlSchedule','seatBlock','budgetPlan','perlStok']],['OUTPUT',['outGroup','outTL','outLO']],['TOUR LEADER',['tlHalper','tlPre','tlDok','tlFee']],['FOLDER',['files']],['PENGATURAN',['master','users','logs','dataio']]];
+const TITLE={dashboard:'Dashboard',recInc:'Rekap Incentive',perlStok:'Perlengkapan',manifest:'Manifest & Roominglist Group',perlDok:'Checklist Syarat Visa',outGroup:'Report per Grup',outTL:'Tour Leader Report',outLO:'Land Operator Report',master:'Master Data',users:'Kelola User',logs:'Log Aktivitas',dataio:'Impor / Ekspor Data'};
 const SUPERONLY=['users','logs','dataio'];
 let cur='dashboard',q='',OPEN={},QCUR=null,LST={};
 const ttl=id=>TITLE[id]||SS(id)?.title||id;
@@ -616,6 +616,19 @@ function pdDetail(g){const P=SHOW_PERL?DB.master.perlengkapan:[],DI=docInfo(g),D
 
 // ================= STOK PERLENGKAPAN =================
 const stokK=x=>'stok|'+x,pplG=g=>Math.max((DB.manifest[g.id]||[]).length,n(g.actualSeat));
+function recInc(){const now=new Date();if(!PY){PY=now.getFullYear();PM=now.getMonth()}
+ const Q=rows('product').filter(p=>p.tipe=='Incentive'),O=rows('offering'),used=new Set(),L=[];
+ const sQ=k=>S.find(x=>x.id==(k=='Umroh'?'qtnIU':'qtnI')),sO=k=>S.find(x=>x.id==(k=='Umroh'?'offeringU':'offering')),kt=r=>r.kategori||'Leisure';
+ Q.forEach(q=>{const os=O.filter(o=>kt(o)==kt(q)&&(o.qRef==q.id||(!o.qRef&&q.tanggal&&o.tglBerangkat==q.tanggal)));os.forEach(o=>used.add(o.id));L.push({q,os,tglBerangkat:q.tanggal||'',name:q.client||q.produk||'(tanpa nama)'})});
+ O.filter(o=>!used.has(o.id)).forEach(o=>L.push({q:null,os:[o],tglBerangkat:o.tglBerangkat||'',name:o.produk||o.client||'(tanpa nama)'}));
+ const YM=ymTabs('recInc',L),R=YM.out,rv=a=>(a||[]).length,tot=R.reduce((a,x)=>[a[0]+(x.q?rv(x.q.rev):0),a[1]+x.os.reduce((b,o)=>b+rv(o.rev),0)],[0,0]);
+ const cell=n=>n?`<b style="font-size:1.05rem">${n}x</b>`:'<span style="color:var(--mute)">0x</span>';
+ $('main').innerHTML=`<header><div><h2>Rekap Incentive</h2><small>Jumlah revisi Quotation dan Itinerary (Offering) per incentive</small></div></header>${YM.html}
+ <div class="note">Total pada periode ini: Quotation direvisi <b>${tot[0]}</b> kali · Itinerary (Offering) direvisi <b>${tot[1]}</b> kali. Revisi dicatat lewat tombol <b>Revisi</b> di menu Quotation Incentive dan Offering Incentive.</div>`+
+ tb(['Incentive','Kategori','Berangkat','Revisi Quotation','Revisi Itinerary','Status Quotation','Status Offering',''],R.map((x,i)=>`<tr><td><b>INC ${esc(String(x.name).toUpperCase())}</b>${x.q&&x.q.produk&&x.q.client?`<br><small>${esc(x.q.produk)}</small>`:''}</td><td>${esc(x.q?kt(x.q):kt(x.os[0]))}</td><td>${fdate(x.tglBerangkat)}</td><td>${x.q?cell(rv(x.q.rev)):'<span style="color:var(--mute)">–</span>'}</td><td>${x.os.length?cell(x.os.reduce((b,o)=>b+rv(o.rev),0))+(x.os.length>1?` <small>(${x.os.length} offering)</small>`:''):'<span style="color:var(--mute)">belum ada</span>'}</td><td>${x.q?esc((x.q.qt&&x.q.qt.status)||'–'):'–'}</td><td>${x.os.length?esc(x.os.map(o=>o.status||'–').join(', ')):'–'}</td><td style="white-space:nowrap">${x.q?`<a data-rq="${i}">Revisi Qtn</a> `:''}${x.os.map((o,j)=>`<a data-ro="${i}.${j}">Revisi Itin${x.os.length>1?' '+(j+1):''}</a>`).join(' ')}</td></tr>`));
+ YM.bind(render);
+ $('main').querySelectorAll('[data-rq]').forEach(a=>a.onclick=()=>{const x=R[a.dataset.rq];revBox(sQ(kt(x.q)),x.q,()=>recInc())});
+ $('main').querySelectorAll('[data-ro]').forEach(a=>a.onclick=()=>{const[i,j]=a.dataset.ro.split('.'),x=R[i],o=x.os[j];revBox(sO(kt(o)),o,()=>recInc())})}
 function perlStok(){const P=DB.master.perlengkapan||[],td=new Date();td.setHours(0,0,0,0);
  const G=rows('groups').filter(g=>g.status!='Cancel'),dep=g=>{const d=dOf(g.tglBerangkat);return d&&d<=td};
  const use=(x,f)=>G.filter(f).reduce((a,g)=>a+((DB.perl[g.id]||{})[x]?pplG(g):0),0);
@@ -823,7 +836,7 @@ function dataio(){$('main').innerHTML=`<header><div><h2>Impor / Ekspor Data</h2>
   const n=ARR.reduce((a,c)=>a+(o[c]?.length||0),0);confirmBox(`Impor ${n} dokumen ke database? Dokumen dengan ID sama akan ditimpa.`,'Impor',async()=>{$('ims').textContent='Mengimpor…';try{const r=await FBX.importJSON(o,p=>$('ims').textContent='Mengimpor… '+p);$('ims').innerHTML='✅ Selesai: '+r+' dokumen diimpor.'}catch(e){$('ims').innerHTML='<span style="color:var(--s-can)">Gagal: '+esc(e.message)+'</span>'}})}}
 
 // ================= START =================
-const PAGES={dashboard:dash,perlStok,groups:monthRep,review:afterTrip,manifest,perlDok,outGroup,outTL:()=>agg('Tour Leader Report','tourLeader','skorTL','plusTL','minusTL'),outLO:()=>agg('Land Operator Report','landOperator','skorLO','plusLO','minusLO'),master,users,logs,dataio};
+const PAGES={dashboard:dash,recInc,perlStok,groups:monthRep,review:afterTrip,manifest,perlDok,outGroup,outTL:()=>agg('Tour Leader Report','tourLeader','skorTL','plusTL','minusTL'),outLO:()=>agg('Land Operator Report','landOperator','skorLO','plusLO','minusLO'),master,users,logs,dataio};
 const MOB=()=>{try{return matchMedia('(max-width:700px)').matches}catch(e){return false}};
 if(MOB())document.body.classList.add('hs');else try{if(localStorage.getItem('whi-hs')==='1')document.body.classList.add('hs')}catch(e){}
 $('navtg').onclick=()=>{const h=document.body.classList.toggle('hs');if(!MOB())try{localStorage.setItem('whi-hs',h?'1':'0')}catch(e){}};
