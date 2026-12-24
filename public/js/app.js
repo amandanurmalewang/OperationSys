@@ -611,11 +611,14 @@ const MF=[['nama','Nama (sesuai paspor)'],['gender','L/P'],['dob','Tgl lahir'],[
 function gpick(t,sub,body){const YM=ymTabs('gp_'+cur,rows('groups'));const G=[...rows('groups')].sort((a,b)=>(n(b.tahun)*12+BL.indexOf(b.bulan))-(n(a.tahun)*12+BL.indexOf(a.bulan)));
  $('main').innerHTML=`<header><div><h2>${t}</h2><small>${sub}</small></div></header>${YM.html}<select id="gs" style="max-width:640px;margin-bottom:14px"><option value="">— pilih grup —</option>${gOptions(gsel,[...YM.out,...(gById(gsel)&&!YM.out.includes(gById(gsel))?[gById(gsel)]:[])])}</select><div id="gb"></div>`;
  YM.bind(render);$('gs').onchange=e=>{gsel=e.target.value;render()};const g=gById(gsel);if(g)body(g,$('gb'))}
+/* Paspor kurang dari 6 bulan sejak tanggal berangkat (atau sudah lewat) -> peringatan */
+const pasporWarn=(g,exp)=>{const d=dOf(g.tglBerangkat),e=dOf(exp);if(!d||!e)return false;const lim=new Date(d);lim.setMonth(lim.getMonth()+6);return e<lim};
+const pwHtml=(g,exp,i)=>`<small data-pw="${i}" style="display:${pasporWarn(g,exp)?'block':'none'};color:var(--s-can);font-weight:800;margin-top:4px">Passport Expired</small>`;
 function manifest(){gpick('Manifest & Roominglist Group','Data peserta dan pembagian kamar per grup',(g,el)=>{const M=DB.manifest[g.id]=DB.manifest[g.id]||[];
  el.innerHTML=`<div class="note">${esc(glab(g))} · Seat ${n(g.actualSeat)}/${n(g.blockingSeat)} · Peserta di manifest: <b>${M.length}</b></div>`+
- tb(['#',...MF.map(x=>x[1]),''],M.map((p,i)=>`<tr><td>${i+1}</td>${MF.map(([k])=>`<td>${k=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:`${k=='dob'||k=='exp'?dtIn(`data-i="${i}" data-k="${k}"`,p[k],0):`<input data-i="${i}" data-k="${k}" value="${esc(p[k])}">`}`}</td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`))+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
+ tb(['#',...MF.map(x=>x[1]),''],M.map((p,i)=>`<tr><td>${i+1}</td>${MF.map(([k])=>`<td>${k=='gender'?`<select data-i="${i}" data-k="gender" style="min-width:70px"><option></option>${['L','P'].map(o=>`<option ${p.gender==o?'selected':''}>${o}</option>`).join('')}</select>`:`${k=='dob'||k=='exp'?dtIn(`data-i="${i}" data-k="${k}"`,p[k],0)+(k=='exp'?pwHtml(g,p[k],i):''):`<input data-i="${i}" data-k="${k}" value="${esc(p[k])}">`}`}</td>`).join('')}<td><a data-x="${i}" style="color:var(--s-can)">Hapus</a></td></tr>`))+`<p><button class="pri" id="ap">+ Tambah peserta</button></p>`;
  bindDates(el);
- el.querySelectorAll('[data-k]').forEach(x=>x.addEventListener(x.tagName=='SELECT'?'change':'input',()=>{M[x.dataset.i][x.dataset.k]=x.value;save()}));
+ el.querySelectorAll('[data-k]').forEach(x=>x.addEventListener(x.tagName=='SELECT'?'change':'input',()=>{M[x.dataset.i][x.dataset.k]=x.value;if(x.dataset.k=='exp'){const w=el.querySelector('[data-pw="'+x.dataset.i+'"]');if(w)w.style.display=pasporWarn(g,x.value)?'block':'none'}save()}));
  el.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>confirmBox('Hapus peserta ini?','Hapus',()=>{M.splice(x.dataset.x,1);save();render()}));$('ap').onclick=()=>{M.push({});save();render()}})}
 
 // ================= DASHBOARD =================
