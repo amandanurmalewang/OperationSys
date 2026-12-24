@@ -402,17 +402,19 @@ function shrink(file){return new Promise(res=>{const R=new FileReader();R.onload
 /* Kode tour otomatis: RUTE(3 huruf bandara tujuan) + DDMMYY tgl hari ke-1 + kode maskapai. Contoh: ICN050127GA */
 const AIRC=[['GARUDA','GA'],['SAUDI','SV'],['LION','JT'],['BATIK','ID'],['CITILINK','QG'],['AIRASIA','QZ'],['AIR ASIA','QZ'],['SINGAPORE','SQ'],['QATAR','QR'],['EMIRATES','EK'],['ETIHAD','EY'],['TURKISH','TK'],['KOREAN','KE'],['ASIANA','OZ'],['JEJU','7C'],['JAPAN AIR','JL'],['ALL NIPPON','NH'],['ANA','NH'],['CATHAY','CX'],['THAI','TG'],['MALAYSIA','MH'],['SCOOT','TZ'],['VIETNAM','VN'],['CHINA SOUTHERN','CZ'],['CHINA EASTERN','MU'],['AIR CHINA','CA'],['SHENZHEN','ZH'],['XIAMEN','MF'],['SICHUAN','3U'],['HAINAN','HU'],['EGYPT','MS'],['OMAN','WY'],['GULF','GF'],['KUWAIT','KU'],['FLYNAS','XY'],['FLYADEAL','F3'],['ROYAL BRUNEI','BI'],['PHILIPPINE','PR'],['CEBU','5J'],['INDIGO','6E'],['SRILANKAN','UL']];
 function airCode(f){if(!f)return'';const m=String(f.no||'').toUpperCase().match(/^([A-Z0-9]{2})\s*\d/);if(m)return m[1];const n=String(f.airline||'').toUpperCase();const h=AIRC.find(([k])=>n.includes(k));return h?h[1]:''}
-function genKode(r){const F=(Array.isArray(r.flights)?r.flights:[]).filter(x=>x&&(x.no||x.sektor||x.airline)),d=dOf(r.tglBerangkat);if(!F.length||!d)return'';
+function genKodeOff(r){const d=dOf(r.tglBerangkat);if(!d)return'';const F=(Array.isArray(r.flights)?r.flights:[]).filter(x=>x&&x.sektor),out=F.filter(x=>x.arah!='Kembali'),L=out.length?out:F;let dest='';if(L.length){const ap=String(L[L.length-1].sektor).toUpperCase().split(/\s*[-–—>]+\s*/).map(x=>x.trim()).filter(Boolean),z=ap[ap.length-1]||'';if(/^[A-Z]{3}$/.test(z))dest=z}
+ return['INC',dest,String(d.getDate()).padStart(2,'0'),BL[d.getMonth()].slice(0,3).toUpperCase(),d.getFullYear(),String(r.produk||'').trim().toUpperCase()].filter(x=>x!=='').join(' ')}
+function genKode(r,off){if(off)return genKodeOff(r);const F=(Array.isArray(r.flights)?r.flights:[]).filter(x=>x&&(x.no||x.sektor||x.airline)),d=dOf(r.tglBerangkat);if(!F.length||!d)return'';
  const out=F.filter(x=>x.arah!='Kembali'),L=(out.length?out:F).filter(x=>x.sektor);if(!L.length)return'';
  const ap=String(L[L.length-1].sektor).toUpperCase().split(/\s*[-–—>]+\s*/).map(x=>x.trim()).filter(Boolean),dest=ap[ap.length-1]||'';if(!/^[A-Z]{3}$/.test(dest))return'';
  const ac=airCode(F[0]);if(!ac)return'';
  return dest+String(d.getDate()).padStart(2,'0')+String(d.getMonth()+1).padStart(2,'0')+String(d.getFullYear()).slice(2)+ac}
 function uniqKode(k,id){if(!k)return'';let c=k,i=2;const used=new Set([...rows('productHighlight'),...rows('offering')].filter(r=>r.id!=id&&r.kode).map(r=>String(r.kode).toUpperCase()));while(used.has(c.toUpperCase()))c=k+'-'+i++;return c}
 function fixRemarks(){let n=0;rows('groups').forEach(g=>{const m=/^Dibuat dari quotation \((.*)\)$/.exec(g.remarks||'');if(m){g.remarks=/^Opsi \d+$/i.test(m[1])?'':m[1];n++}});return n}
-function backfillKode(){let n=0;[...rows('productHighlight'),...rows('offering')].forEach(r=>{if(r.kode)return;const k=genKode(r);if(k){r.kode=uniqKode(k,r.id);n++}});if(n){save();toast('Kode tour otomatis dibuat untuk '+n+' itinerary ✓')}return n}
-function kodeAuto(init){const f=$('f'),E=f.elements,el=E.kode;if(!el)return;el.placeholder='otomatis: rute + tanggal + flight (mis. ICN050127GA)';
- const cur=()=>genKode({tglBerangkat:E.tglBerangkat&&E.tglBerangkat.value,flights:(()=>{try{return JSON.parse(E.flights.value||'[]')}catch(e){return[]}})()});
- let auto=!init.kode||init.kode==genKode(init)||init.kode==uniqKode(genKode(init),init.id);
+function backfillKode(){let n=0;[...rows('productHighlight').map(r=>[r,0]),...rows('offering').map(r=>[r,1])].forEach(([r,o])=>{if(r.kode)return;const k=genKode(r,o);if(k){r.kode=uniqKode(k,r.id);n++}});if(n){save();toast('Kode tour otomatis dibuat untuk '+n+' itinerary ✓')}return n}
+function kodeAuto(init,off){const f=$('f'),E=f.elements,el=E.kode;if(!el)return;el.placeholder=off?'otomatis: INC rute tanggal bulan tahun nama incentive (mis. INC ICN 05 JAN 2027 PT ABC)':'otomatis: rute + tanggal + flight (mis. ICN050127GA)';
+ const cur=()=>genKode({produk:E.produk&&E.produk.value,tglBerangkat:E.tglBerangkat&&E.tglBerangkat.value,flights:(()=>{try{return JSON.parse(E.flights.value||'[]')}catch(e){return[]}})()},off);
+ let auto=!init.kode||init.kode==genKode(init,off)||init.kode==uniqKode(genKode(init,off),init.id);
  el.addEventListener('input',e=>{if(!el._set)auto=false});
  const upd=()=>{if(!auto)return;const k=cur();el._set=1;el.value=k?uniqKode(k,init.id):'';el._set=0};
  f.addEventListener('input',e=>{if(e.target!==el)upd()});f.addEventListener('change',e=>{if(e.target!==el)upd()});
@@ -461,7 +463,7 @@ function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON
  bindDates($('f'));bindSeats($('f'));bindFlights($('f'));bindDays($('f'));bindPrices($('f'));
   if((K=='productHighlight'||K=='offering')&&s.fix&&s.fix.kategori)qImport(s,init);
   {const pe=$('f').elements.pnr;if(pe)pe.placeholder='mis. 17ZS23';if(pe&&K=='product'){const dl=document.createElement('datalist');dl.id='pnrdl';dl.innerHTML=rows('seatBlock').filter(r=>r.pnr).map(r=>`<option value="${esc(r.pnr)}">${esc(r.airline||'')}</option>`).join('');pe.setAttribute('list','pnrdl');pe.after(dl);const hi=document.createElement('small');hi.className='pnrh';dl.after(hi);const sh=()=>{const v=pnrN(pe.value),s=sbFind(v);hi.innerHTML=v?(s?sbInfo(s):'PNR ini belum ada di menu Seat Block'):'';hi.style.color=v&&!s?'var(--s-can)':'var(--mute)'};pe.addEventListener('input',sh);sh()}if(pe)pe.addEventListener('input',()=>{const a=pe.selectionStart;pe.value=pe.value.toUpperCase();try{pe.setSelectionRange(a,a)}catch(e){}})}
-  if(K=='productHighlight'||K=='offering')kodeAuto(init);
+  if(K=='productHighlight'||K=='offering')kodeAuto(init,K=='offering');
   if(K=='budgetPlan')bpImport(init);
   if((K=='productHighlight'||K=='offering')&&!init.id&&init.tnc===undefined){const c=$('f').elements.tnc;if(c)c.checked=true}
   if((K=='productHighlight'||K=='offering')&&s.fix&&s.fix.kategori)qPrices(s,init);
@@ -477,7 +479,7 @@ function form(s,init,after){init=init||{};const K=s.col||s.id,o0=JSON.parse(JSON
   if(K=='product'&&d.tanggal&&d.tglPulang&&d.tglPulang<d.tanggal){toast('Tgl Pulang tidak boleh sebelum Tgl Berangkat',1);return}
   if(K=='groups'&&!d.tglBerangkat){const t=parseStart(d.periode);if(t)d.tglBerangkat=t}
   if(K=='product'&&d.pnr)d.pnr=String(d.pnr).trim().toUpperCase().replace(/\s+/g,' ');
-  if((K=='productHighlight'||K=='offering')&&!d.kode){const k=genKode(d);if(k)d.kode=uniqKode(k,d.id)}
+  if((K=='productHighlight'||K=='offering')&&!d.kode){const k=genKode(d,K=='offering');if(k)d.kode=uniqKode(k,d.id)}
   if(JSON.stringify(d).length>9.5e5){toast('Ukuran data terlalu besar (lebih dari 950 KB). Hapus atau kurangi beberapa foto hari.',1);return}
   if(d.id&&!rows(K).some(r=>r.id==d.id)){toast('Data ini sudah dihapus oleh user lain, perubahan TIDAK disimpan. Klik Batal lalu cek daftar.',1);return}
   if(d.id)DB[K]=rows(K).map(r=>r.id==d.id?d:r);else addRow(K,d);
