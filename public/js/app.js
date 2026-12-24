@@ -363,8 +363,8 @@ function fmt(v,f){if(f.type=='tlin'){const[a,b]=String(v||'|').split('|');return
  if(f.type=='number'&&/harga|margin|nominal/i.test(f.k))return rp(v);return esc(v)}
 function mod(s){const K=s.col||s.id,cols=s.fields.filter(f=>f.list),all=rows(K).filter(r=>(!s.only||s.only(r))&&(!s.fix||Object.keys(s.fix).every(k=>(r[k]??(s.dflt&&s.dflt[k]))==s.fix[k]))),
  grp=K=='product'||K=='productHighlight'||K=='offering'||!!s.only,dk=K=='product'?'tanggal':'tglBerangkat',yOf=r=>{const d=dOf(r[dk]);return d?d.getFullYear():null},mOf=r=>{const d=dOf(r[dk]);return d?d.getMonth():null},
- Yrs=grp?[...new Set(all.map(yOf).filter(v=>v!=null))].sort((a,b)=>b-a):[],G=grp?(LST[s.id]=LST[s.id]||{y:0,m:12}):null;
- const EY=grp?(G.y||(Yrs.length?Yrs[0]:new Date().getFullYear())):0
+ Yd=grp?[...new Set(all.map(yOf).filter(v=>v!=null))].sort((a,b)=>b-a):[],Yrs=grp&&(K=='offering'||K=='productHighlight')?[...new Set([...Yd,...rows('product').filter(p=>K=='offering'?p.tipe=='Incentive':true).map(p=>{const d=dOf(p.tanggal);return d?d.getFullYear():null}).filter(v=>v!=null),new Date().getFullYear(),new Date().getFullYear()+1])].sort((a,b)=>b-a):Yd,G=grp?(LST[s.id]=LST[s.id]||{y:0,m:12}):null;
+ const EY=grp?(G.y||(Yd.length?Yd[0]:new Date().getFullYear())):0
  const inY=grp?all.filter(r=>EY==-1||yOf(r)==EY||yOf(r)==null):all,
  base=!grp||q?all:G.m==12?inY:G.m==13?all.filter(r=>yOf(r)==null):inY.filter(r=>mOf(r)==G.m),
  R=[...base].sort(grp?byDep(dk):s.only?byDep('tglBerangkat'):()=>0).filter(r=>!q||cols.some(c=>String(c.type=='group'?glab(gById(r[c.k])):r[c.k]??'').toLowerCase().includes(q.toLowerCase())));
