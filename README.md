@@ -63,6 +63,9 @@ Super Admin utama ditentukan di **dua tempat** yang harus sama: `public/js/confi
 Semua Quotation (Series dan Incentive, Umroh dan Leisure) punya kotak **Approval Owner**. Alurnya: tim klik **Ajukan ke Owner** (status Diajukan) → Owner membuka Dashboard › Menunggu Approval → **Approve** (nama dan tanggal-jam terisi otomatis, status Released) atau **Revisi** + catatan (kembali ke Draft). Kalau angka quotation diubah setelah diajukan atau disetujui, approval otomatis dihapus dan harus diajukan ulang.
 Owner didaftarkan di Kelola User dengan role **Owner**. Super Admin utama juga boleh approve sebagai cadangan. Aturan di `firestore.rules` memastikan hanya Owner yang bisa menulis keputusan approval; staff hanya bisa mengajukan. **Setelah mengganti `firestore.rules`, klik Publish di Firebase Console.**
 
+## Analisa Penjualan & saran grup
+Menu **REPORT → Analisa Penjualan** merekap otomatis per bulan dan per tahun: rute/paket paling laku, highlight rute, maskapai, tour leader favorit, bulan dan tanggal favorit, serta **Saran grup** tahun berikutnya. Halaman ini hanya membaca data. Isi *Actual Seat* dan *Tour Leader* di Monthly Report, dan nilai TL di Report After Trip, supaya hasilnya akurat. Tanggal libur tahun yang belum ada di Master Data → Hari Libur dihitung sebagai perkiraan (bisa meleset 1–2 hari, tanpa cuti bersama).
+
 ## Uji rules (Rules Playground)
 Firestore → Rules → Rules Playground. Contoh yang harus **ditolak**: `get /groups/x` tanpa autentikasi; `get /groups/x` dengan email yang tidak ada di koleksi `allowed`; `list /logs` oleh Staff; `update /logs/x` oleh siapa pun. Yang harus **diizinkan**: `get /groups/x` oleh email di `allowed` dengan `active: true` dan `email_verified: true`.
 
