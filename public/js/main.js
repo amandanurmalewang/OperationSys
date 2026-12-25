@@ -80,7 +80,7 @@ function attach(){return Promise.all(ALLC.map(col=>new Promise((res,rej)=>{let f
   onSnapshot(collection(db,col),s=>{const ch=applySnap(col,s);if(first){first=false;res()}else if(ch){pendingRefresh=true;refresh()}},e=>{if(first){first=false;rej(e)}else console.warn(col,e)})})))}
 
 // ---------- Simpan (diff terhadap SH, tulis perubahan + log) ----------
-const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail']);
+const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail','sellHash','sellCol','auto']);
 function localMap(){const m=new Map();
   ARR.forEach(c=>(DB[c]||[]).forEach(d=>m.set(c+'/'+d.id,{col:c,id:d.id,val:d})));
   KEYED.forEach(c=>Object.entries(DB[c]||{}).forEach(([id,v])=>m.set(c+'/'+id,{col:c,id,val:v})));

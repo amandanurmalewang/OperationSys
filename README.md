@@ -63,6 +63,16 @@ Super Admin utama ditentukan di **dua tempat** yang harus sama: `public/js/confi
 Semua Quotation (Series dan Incentive, Umroh dan Leisure) punya kotak **Approval Owner**. Alurnya: tim klik **Ajukan ke Owner** (status Diajukan) → Owner membuka Dashboard › Menunggu Approval → **Approve** (nama dan tanggal-jam terisi otomatis, status Released) atau **Revisi** + catatan (kembali ke Draft). Kalau angka quotation diubah setelah diajukan atau disetujui, approval otomatis dihapus dan harus diajukan ulang.
 Owner didaftarkan di Kelola User dengan role **Owner**. Super Admin utama juga boleh approve sebagai cadangan. Aturan di `firestore.rules` memastikan hanya Owner yang bisa menulis keputusan approval; staff hanya bisa mengajukan. **Setelah mengganti `firestore.rules`, klik Publish di Firebase Console.**
 
+## Tour Operation File (Series & Incentive)
+
+Menu **PRODUCT → Tour Operation Series File** dan **INCENTIVE → Tour Operation Incentive File**: satu tempat berkas per grup.
+
+1. **Penawaran LA**: simpan link (Google Drive) atau unggah file maks ±650 KB. Berkas ini sama dengan yang ada di FOLDER → Penawaran LA & Invoice.
+2. **Go Ahead**: tombol di Timelimit Product Series / Timelimit Incentive (juga di menu ini). Itinerary yang dipilih muncul sebagai **SELLING ITTIN** di TOUR LEADER → Dokumen Trip. Yang disimpan adalah tautan ke itinerary, jadi isinya selalu versi terbaru; kalau diubah setelah Go Ahead muncul peringatan.
+3. **Final Ittin**: unggah, lalu **Kirim ke TL**. Baru setelah dikirim berkas muncul di Dokumen Trip. Penawaran LA tidak ikut terkirim.
+
+Tidak ada koleksi baru di Firestore, jadi `firestore.rules` tidak perlu di-deploy ulang.
+
 ## Analisa Penjualan & saran grup
 Menu **REPORT → Analisa Penjualan** merekap otomatis per bulan dan per tahun: rute/paket paling laku, highlight rute, maskapai, tour leader favorit, bulan dan tanggal favorit, serta **Saran grup** tahun berikutnya. Halaman ini hanya membaca data. Isi *Actual Seat* dan *Tour Leader* di Monthly Report, dan nilai TL di Report After Trip, supaya hasilnya akurat. Tanggal libur tahun yang belum ada di Master Data → Hari Libur dihitung sebagai perkiraan (bisa meleset 1–2 hari, tanpa cuti bersama).
 
