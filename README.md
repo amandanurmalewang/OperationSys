@@ -65,13 +65,16 @@ Owner didaftarkan di Kelola User dengan role **Owner**. Super Admin utama juga b
 
 ## Tour Operation File (Series & Incentive)
 
-Menu **PRODUCT → Tour Operation Series File** dan **INCENTIVE → Tour Operation Incentive File**: satu tempat berkas per grup.
+Menu **PRODUCT → Tour Operation Series File** dan **INCENTIVE → Tour Operation Incentive File**: satu tempat berkas per grup, ditambah tab **Semua Penawaran LA** untuk mencari penawaran dari semua Land Operator.
 
-1. **Penawaran LA**: simpan link (Google Drive) atau unggah file maks ±650 KB. Berkas ini sama dengan yang ada di FOLDER → Penawaran LA & Invoice.
-2. **Go Ahead**: tombol di Timelimit Product Series / Timelimit Incentive (juga di menu ini). Itinerary yang dipilih muncul sebagai **SELLING ITTIN** di TOUR LEADER → Dokumen Trip. Yang disimpan adalah tautan ke itinerary, jadi isinya selalu versi terbaru; kalau diubah setelah Go Ahead muncul peringatan.
-3. **Final Ittin**: unggah, lalu **Kirim ke TL**. Baru setelah dikirim berkas muncul di Dokumen Trip. Penawaran LA tidak ikut terkirim.
+1. **Penawaran LA**: tarik banyak file sekaligus (semua tipe, maks 15 MB per file) atau tempel link Google Drive. Judul diambil dari nama file, Land Operator ditebak dari nama file. PDF, gambar, Word (.docx), Excel, dan teks bisa dilihat langsung; tipe lain diunduh. Penawaran tidak pernah ikut ke Dokumen Trip.
+2. **SELLING ITTIN**: terisi otomatis dari itinerary grup (bukan CANCEL), masuk ke TOUR LEADER → Dokumen Trip setelah **Go Ahead** di Timelimit atau di menu ini.
+3. **Final Ittin**: salinan SELLING ITTIN yang bisa diubah tanpa mengubah aslinya. Tombol **Perbedaan** menampilkan bedanya per hari dan per kata.
+4. **Other File**: tiket kereta, voucher, dll. Ceklis **Kirim ke TL** (juga ada di Final Ittin) memunculkan berkas di Dokumen Trip.
 
-Tidak ada koleksi baru di Firestore, jadi `firestore.rules` tidak perlu di-deploy ulang.
+**Wajib deploy ulang `firestore.rules`**: isi file disimpan di koleksi baru `fileParts` (potongan ±900 KB, hanya dibaca saat berkas dibuka). Sebelum aturan ini di-deploy, hanya file sampai ±650 KB yang bisa diunggah. Isi file di `fileParts` tidak ikut di cadangan JSON, dan memakai kuota Firestore gratis (total 1 GB).
+
+`public/js/vendor/` berisi mammoth 1.13.1 (Word) dan SheetJS 0.18.5 (Excel) untuk pratinjau, dijalankan di iframe sandbox.
 
 ## Analisa Penjualan & saran grup
 Menu **REPORT → Analisa Penjualan** merekap otomatis per bulan dan per tahun: rute/paket paling laku, highlight rute, maskapai, tour leader favorit, bulan dan tanggal favorit, serta **Saran grup** tahun berikutnya. Halaman ini hanya membaca data. Isi *Actual Seat* dan *Tour Leader* di Monthly Report, dan nilai TL di Report After Trip, supaya hasilnya akurat. Tanggal libur tahun yang belum ada di Master Data → Hari Libur dihitung sebagai perkiraan (bisa meleset 1–2 hari, tanpa cuti bersama).

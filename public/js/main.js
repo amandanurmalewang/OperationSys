@@ -1,7 +1,7 @@
 // Login (Firebase Auth) + sinkronisasi data (Firestore) + log aktivitas.
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,sendEmailVerification,GoogleAuthProvider,signInWithPopup,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,limit,startAfter,serverTimestamp,deleteField} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,limit,startAfter,serverTimestamp,deleteField,Bytes} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {FIREBASE_CONFIG,SUPER_EMAIL} from "./config.js";
 
 const $=id=>document.getElementById(id), gate=$('gate');
@@ -80,7 +80,7 @@ function attach(){return Promise.all(ALLC.map(col=>new Promise((res,rej)=>{let f
   onSnapshot(collection(db,col),s=>{const ch=applySnap(col,s);if(first){first=false;res()}else if(ch){pendingRefresh=true;refresh()}},e=>{if(first){first=false;rej(e)}else console.warn(col,e)})})))}
 
 // ---------- Simpan (diff terhadap SH, tulis perubahan + log) ----------
-const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail','sellHash','sellCol','auto']);
+const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail','sellHash','sellCol','auto','pid','parts','it','srcId','srcCol','upAt','upBy','opTipe']);
 function localMap(){const m=new Map();
   ARR.forEach(c=>(DB[c]||[]).forEach(d=>m.set(c+'/'+d.id,{col:c,id:d.id,val:d})));
   KEYED.forEach(c=>Object.entries(DB[c]||{}).forEach(([id,v])=>m.set(c+'/'+id,{col:c,id,val:v})));
@@ -105,7 +105,7 @@ async function flush(){
     SH.forEach((sh,key)=>{if(!cur.has(key)&&ARR.includes(sh.col))ops.push({key,col:sh.col,id:sh.id,del:true,sh})});
     const tasks=ops.map(op=>async()=>{const ref=doc(db,op.col,op.id);
       try{
-        if(op.del){await deleteDoc(ref);SH.delete(op.key);const d=describe(op.col,op.id,op.sh.o,null);await writeLog({action:'delete',col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:[]});return}
+        if(op.del){await deleteDoc(ref);SH.delete(op.key);if(op.col=='files'&&op.sh.o.parts)delParts(op.sh.o.pid,op.sh.o.parts);const d=describe(op.col,op.id,op.sh.o,null);await writeLog({action:'delete',col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:[]});return}
         const isArr=ARR.includes(op.col);let payload,action='update';
         if(isArr){if(!op.sh){payload=op.o;action='create'}else{payload={};Object.keys(op.o).forEach(k=>{if(JSON.stringify(op.o[k])!==JSON.stringify(op.sh.o[k]))payload[k]=op.o[k]});Object.keys(op.sh.o).forEach(k=>{if(!(k in op.o))payload[k]=deleteField()})}}
         else payload={d:op.o};
@@ -125,9 +125,17 @@ function schedule(){clearTimeout(timer);timer=setTimeout(flush,700)}
 window.APP_HOOKS={save(){dirty=true;APPX.setSync('Belum tersimpan…');schedule()}};
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}});
 
+// ---------- Isi file (koleksi fileParts): dipotong 900 KB, hanya diambil saat berkas dibuka ----------
+const PART=900*1024,partRef=(id,i)=>doc(db,'fileParts',id+'_'+i);
+async function delParts(id,n){for(let i=0;i<n;i++)try{await deleteDoc(partRef(id,i))}catch(e){console.warn('hapus potongan gagal',e)}}
+async function putFile(id,file,onp){const b=new Uint8Array(await file.arrayBuffer()),n=Math.ceil(b.length/PART);let i=0;
+  try{for(;i<n;i++){await setDoc(partRef(id,i),{b:Bytes.fromUint8Array(b.slice(i*PART,(i+1)*PART)),by:ME.email,ts:serverTimestamp()});if(onp)onp(Math.round((i+1)/n*100)+'%')}}catch(e){if(i)delParts(id,i);throw e}return n}
+async function getFile(id,n,onp){const a=[];let len=0;for(let i=0;i<n;i++){const s=await getDoc(partRef(id,i));if(!s.exists())throw new Error('sebagian isi file tidak ditemukan');const u=s.data().b.toUint8Array();a.push(u);len+=u.length;if(onp)onp(Math.round((i+1)/n*100)+'%')}
+  const o=new Uint8Array(len);let p=0;a.forEach(u=>{o.set(u,p);p+=u.length});return o}
+
 // ---------- Admin API ----------
 async function pool2(items,fn,onp){let n=0;await pool(items.map(x=>async()=>{await fn(x);n++;if(onp&&n%25==0)onp(n+'/'+items.length)}),20)}
-window.FBX={rootEmail:SUPER_EMAIL,
+window.FBX={rootEmail:SUPER_EMAIL,putFile,getFile,
   async logout(){await writeLog({action:'logout'});await signOut(auth);location.reload()},
   async listUsers(){const s=await getDocs(collection(db,'allowed'));return s.docs.map(d=>({email:d.id,...d.data()}))},
   async saveUser(u){const email=u.email.toLowerCase();await setDoc(doc(db,'allowed',email),{name:u.name||'',role:u.role||'staff',active:u.active!==false,updatedBy:ME.email,updatedAt:serverTimestamp()},{merge:true});

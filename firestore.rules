@@ -77,6 +77,18 @@ service cloud.firestore {
       allow delete: if isMember() && dataColl(coll) && (staffDeletable(coll) || isSuper());
     }
 
+    // ---- Isi file yang diunggah (dipotong per ±900 KB), dibaca satu per satu saat berkas dibuka ----
+    match /fileParts/{id} {
+      allow get: if isMember();
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['b','by','ts'])
+        && request.resource.data.b is bytes
+        && request.resource.data.by == mail()
+        && request.resource.data.ts == request.time;
+      allow delete: if isMember();
+      allow list, update: if false;
+    }
+
     // ---- Daftar user yang boleh masuk ----
     match /allowed/{email} {
       allow get: if signedIn() && (isSuper() || mail() == email);
