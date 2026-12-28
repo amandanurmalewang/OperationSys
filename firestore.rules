@@ -17,8 +17,23 @@ service cloud.firestore {
       return signedIn() && mail() == 'amandanurmalewang@gmail.com';
     }
     // User yang didaftarkan Super Admin dan masih aktif
+    // (role Tour Leader TIDAK termasuk; lihat isTL)
     function isMember() {
-      return isRoot() || (signedIn() && exists(allowedPath()) && get(allowedPath()).data.active == true);
+      return isRoot() || (signedIn() && exists(allowedPath()) && get(allowedPath()).data.active == true
+        && get(allowedPath()).data.get('role', 'staff') != 'tour_leader');
+    }
+    // Tour Leader: hanya data yang ditandai untuk namanya (field _tlv, diisi otomatis oleh aplikasi).
+    // Boleh merevisi Halper yang sudah dikirim; selain itu hanya membaca.
+    function isTL() {
+      return signedIn() && exists(allowedPath()) && get(allowedPath()).data.active == true
+        && get(allowedPath()).data.get('role', '') == 'tour_leader'
+        && get(allowedPath()).data.get('tl', '') != '';
+    }
+    function tlName() {
+      return get(allowedPath()).data.tl;
+    }
+    function tlColl(c) {
+      return c in ['groups','files','productHighlight','offering','tlData'];
     }
     function isSuper() {
       return isRoot() || (isMember() && get(allowedPath()).data.role == 'super_admin');
@@ -71,6 +86,12 @@ service cloud.firestore {
     }
     match /{coll}/{id} {
       allow read: if isMember() && dataColl(coll);
+      allow read: if tlColl(coll) && isTL() && tlName() in resource.data._tlv;
+      allow get: if coll == 'meta' && id == 'master' && isTL();
+      allow update: if coll == 'tlData' && isTL() && tlName() in resource.data._tlv
+        && resource.data.jenis == 'Hal Perhatian'
+        && resource.data.get('tlAt', '') != ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isi','kirim','revAt','revBy']);
       allow create: if isMember() && dataColl(coll) && (coll != 'product' || aprCreateOk());
       allow update: if isMember() && dataColl(coll)
         && (coll != 'product' || !aprChanged() || aprOwnerOk() || aprStaffOk());
@@ -79,8 +100,8 @@ service cloud.firestore {
 
     // ---- Isi file yang diunggah (dipotong per ±900 KB), dibaca satu per satu saat berkas dibuka ----
     match /fileParts/{id} {
-      allow get: if isMember();
-      allow create: if isMember()
+      allow get: if isMember() || isTL();
+      allow create: if (isMember() || isTL())
         && request.resource.data.keys().hasOnly(['b','by','ts'])
         && request.resource.data.b is bytes
         && request.resource.data.by == mail()
@@ -98,7 +119,7 @@ service cloud.firestore {
 
     // ---- Log aktivitas: hanya bisa ditambah (append-only), dibaca Super Admin ----
     match /logs/{logId} {
-      allow create: if isMember()
+      allow create: if (isMember() || isTL())
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == mail()
         && request.resource.data.ts == request.time;

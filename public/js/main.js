@@ -1,7 +1,7 @@
 // Login (Firebase Auth) + sinkronisasi data (Firestore) + log aktivitas.
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,sendEmailVerification,GoogleAuthProvider,signInWithPopup,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,limit,startAfter,serverTimestamp,deleteField,Bytes} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,where,orderBy,limit,startAfter,serverTimestamp,deleteField,Bytes} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {FIREBASE_CONFIG,SUPER_EMAIL} from "./config.js";
 
 const $=id=>document.getElementById(id), gate=$('gate');
@@ -38,14 +38,17 @@ function deniedView(u,why){showGate(`<h2>Akses ditolak</h2><p>Akun <b>${esc(u.em
 async function member(u){const em=u.email.toLowerCase();
   if(em===ROOT)return{role:'super_admin',name:u.displayName||'Super Admin'};
   const s=await getDoc(doc(db,'allowed',em));if(!s.exists())return null;const d=s.data();
-  if(d.active===false)return{off:true};return{role:d.role||'staff',name:d.name||u.displayName||em}}
+  if(d.active===false)return{off:true};return{role:d.role||'staff',tl:d.tl||'',name:d.name||u.displayName||em}}
 async function handleUser(u){
   if(!u){U=null;ME=null;booted=false;loginView();return}
   if(!u.emailVerified){verifyView(u);return}
   showGate('<p class="gs">Memeriksa akses…</p>');
   try{await u.getIdToken(true);const m=await member(u);
     if(!m)return deniedView(u);if(m.off)return deniedView(u,'sudah dinonaktifkan');
-    if(booted)return;booted=true;U=u;ME={email:u.email.toLowerCase(),name:m.name,role:m.role};await boot()}
+    if(m.role=='tour_leader'){if(!m.tl)return deniedView(u,'belum dihubungkan ke nama Tour Leader');
+      // pengaman: kalau aturan lama masih aktif, akun TL bisa membaca semua data. Jangan masuk sebelum aturan baru di-Publish.
+      let lama=false;try{await getDocs(query(collection(db,'product'),limit(1)));lama=true}catch(e){if(e.code!='permission-denied')throw e}if(lama)return deniedView(u,'belum bisa dipakai karena aturan database (firestore.rules) terbaru belum di-Publish')}
+    if(booted)return;booted=true;U=u;ME={email:u.email.toLowerCase(),name:m.name,role:m.role,tl:m.tl||''};await boot()}
   catch(e){booted=false;showGate(`<h2>Gagal masuk</h2><div class="gm">${esc(e.message)}</div><p>Kemungkinan aturan database (firestore.rules) belum di-deploy.</p><button class="pri" id="do" style="width:100%">Keluar</button>`);$('do').onclick=()=>signOut(auth)}}
 onAuthStateChanged(auth,handleUser);
 
@@ -76,11 +79,14 @@ function applySnap(col,snap){let changed=false;
     const val=fromDoc(col,id,ch.doc.data()),same=cur!==undefined&&JSON.stringify(clean(cur))===JSON.stringify(clean(val));
     if(!same){setLocal(col,id,val);changed=true}SH.set(key,mkSh(col,id,val))});
   if(changed&&ARR.includes(col))APPX.sort(col);return changed}
-function attach(){return Promise.all(ALLC.map(col=>new Promise((res,rej)=>{let first=true;
-  onSnapshot(collection(db,col),s=>{const ch=applySnap(col,s);if(first){first=false;res()}else if(ch){pendingRefresh=true;refresh()}},e=>{if(first){first=false;rej(e)}else console.warn(col,e)})})))}
+// Tour Leader hanya memuat data yang ditandai untuknya (field _tlv, diisi syncVis di app.js) + daftar master
+const isTL=()=>ME.role=='tour_leader',TLC=['groups','files','productHighlight','offering','tlData'];
+function applyOne(s){if(s.exists()&&!s.metadata.hasPendingWrites){const val=s.data().d;setLocal('meta',s.id,val);SH.set('meta/'+s.id,mkSh('meta',s.id,val))}return false}
+function attach(){return Promise.all((isTL()?[...TLC,'master']:ALLC).map(col=>new Promise((res,rej)=>{let first=true;const mst=col=='master';
+  onSnapshot(mst?doc(db,'meta','master'):isTL()?query(collection(db,col),where('_tlv','array-contains',ME.tl)):collection(db,col),s=>{const ch=mst?applyOne(s):applySnap(col,s);if(first){first=false;res()}else if(ch){pendingRefresh=true;refresh()}},e=>{if(first){first=false;rej(e)}else console.warn(col,e)})})))}
 
 // ---------- Simpan (diff terhadap SH, tulis perubahan + log) ----------
-const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail','sellHash','sellCol','auto','pid','parts','it','srcId','srcCol','upAt','upBy','opTipe']);
+const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail','sellHash','sellCol','auto','pid','parts','it','srcId','srcCol','upAt','upBy','opTipe','_tlv','_tlIt']);
 function localMap(){const m=new Map();
   ARR.forEach(c=>(DB[c]||[]).forEach(d=>m.set(c+'/'+d.id,{col:c,id:d.id,val:d})));
   KEYED.forEach(c=>Object.entries(DB[c]||{}).forEach(([id,v])=>m.set(c+'/'+id,{col:c,id,val:v})));
@@ -103,6 +109,7 @@ async function flush(){
   try{const cur=localMap(),ops=[];
     cur.forEach((e,key)=>{const o=clean(e.val),s=JSON.stringify(o),sh=SH.get(key);if(sh&&sh.s===s)return;if(!sh&&isEmpty(o))return;ops.push({key,...e,o,s,sh})});
     SH.forEach((sh,key)=>{if(!cur.has(key)&&ARR.includes(sh.col))ops.push({key,col:sh.col,id:sh.id,del:true,sh})});
+    if(isTL()){const mine=ops.filter(x=>x.col=='tlData'&&!x.del&&x.sh&&x.o.jenis=='Hal Perhatian');ops.length=0;ops.push(...mine)} // TL hanya boleh merevisi Halper
     const tasks=ops.map(op=>async()=>{const ref=doc(db,op.col,op.id);
       try{
         if(op.del){await deleteDoc(ref);SH.delete(op.key);if(op.col=='files'&&op.sh.o.parts)delParts(op.sh.o.pid,op.sh.o.parts);const d=describe(op.col,op.id,op.sh.o,null);await writeLog({action:'delete',col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:[]});return}
@@ -111,6 +118,7 @@ async function flush(){
         else payload={d:op.o};
         await setDoc(ref,payload,isArr&&op.sh?{merge:true}:undefined);
         SH.set(op.key,{col:op.col,id:op.id,s:op.s,o:op.o});
+        if(isArr&&action=='update'&&Object.keys(payload).every(k=>k=='_tlv'||k=='_tlIt'))return; // penanda akses otomatis, tidak perlu dicatat di log
         const d=describe(op.col,op.id,op.sh?.o,op.o);if(action=='update'&&!d.changes.length&&!isArr)d.changes=[];
         await writeLog({action,col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:d.changes,...(d.note?{note:d.note}:{})});
       }catch(e){errs.push(e)}});
@@ -138,7 +146,7 @@ async function pool2(items,fn,onp){let n=0;await pool(items.map(x=>async()=>{awa
 window.FBX={rootEmail:SUPER_EMAIL,putFile,getFile,
   async logout(){await writeLog({action:'logout'});await signOut(auth);location.reload()},
   async listUsers(){const s=await getDocs(collection(db,'allowed'));return s.docs.map(d=>({email:d.id,...d.data()}))},
-  async saveUser(u){const email=u.email.toLowerCase();await setDoc(doc(db,'allowed',email),{name:u.name||'',role:u.role||'staff',active:u.active!==false,updatedBy:ME.email,updatedAt:serverTimestamp()},{merge:true});
+  async saveUser(u){const email=u.email.toLowerCase();await setDoc(doc(db,'allowed',email),{name:u.name||'',role:u.role||'staff',tl:u.role=='tour_leader'?u.tl||'':'',active:u.active!==false,updatedBy:ME.email,updatedAt:serverTimestamp()},{merge:true});
     await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'Role',from:'',to:u.role||'staff'},{f:'Status',from:'',to:u.active===false?'nonaktif':'aktif'}]})},
   async removeUser(email){await deleteDoc(doc(db,'allowed',email.toLowerCase()));await writeLog({action:'user',menu:'Kelola User',ref:email,changes:[{f:'User',from:'',to:'dihapus'}]})},
   async loadLogs(cursor){const q=cursor?query(collection(db,'logs'),orderBy('ts','desc'),startAfter(cursor),limit(300)):query(collection(db,'logs'),orderBy('ts','desc'),limit(300));
