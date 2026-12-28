@@ -76,6 +76,15 @@ Menu **PRODUCT → Tour Operation Series File** dan **INCENTIVE → Tour Operati
 
 `public/js/vendor/` berisi mammoth 1.13.1 (Word) dan SheetJS 0.18.5 (Excel) untuk pratinjau, dijalankan di iframe sandbox.
 
+## Halper (hal-hal perhatian)
+Menu **DOCUMENT → Halper**: tim Document membuat Halper per grup dengan tampilan buku Halper WHI (A4), lalu klik **Sudah sesuai, kirim ke TL** (atau ceklis **Kirim ke TL** di daftar). Setelah dikirim, Halper muncul di **TOUR LEADER → Halper** dan **Dokumen Trip**. Kalau isinya diubah lagi, Tour Leader tetap melihat isi lama sampai dikirim ulang.
+
+- **Tour Leader** hanya menerima yang sudah dikirim Product, Incentive, dan Document (Dokumen Trip tidak bisa ditambah manual), dan bisa klik **Revisi** pada Halper yang diterima. Tim Document melihat status **Direvisi TL**.
+- **Otomatis dari Final Ittin**: maskapai, penerbangan, bagasi, tanggal tour, itinerary. Dibaca langsung, jadi ikut berubah kalau Final Ittin diubah, juga setelah Halper dikirim. Urutannya: Final Ittin yang sudah dikirim ke TL, lalu Final Ittin terbaru, lalu SELLING ITTIN. Final Ittin berupa file unggahan tidak bisa dibaca.
+- **Diisi tim Document**: titik pertemuan, mata uang, dokumen, internet, colokan, cuaca, hal penting, perlengkapan, foto. Isi bisa disalin dari Halper grup lain.
+- **Format per negara**: Jepang, Korea, China, Eropa, dan Umum sudah tersedia dan dipilih otomatis dari destinasi grup. Klik nama format di atas daftar untuk mengubahnya, atau **+ Format baru**. Aturan negara di format bawaan dicek Desember 2026; cek ulang secara berkala.
+- Foto disimpan di `fileParts`. Gambar bawaan ada di `public/img/halper/`.
+
 ## Analisa Penjualan & saran grup
 Menu **REPORT → Analisa Penjualan** merekap otomatis per bulan dan per tahun: rute/paket paling laku, highlight rute, maskapai, tour leader favorit, bulan dan tanggal favorit, serta **Saran grup** tahun berikutnya. Halaman ini hanya membaca data. Isi *Actual Seat* dan *Tour Leader* di Monthly Report, dan nilai TL di Report After Trip, supaya hasilnya akurat. Tanggal libur tahun yang belum ada di Master Data → Hari Libur dihitung sebagai perkiraan (bisa meleset 1–2 hari, tanpa cuti bersama).
 
