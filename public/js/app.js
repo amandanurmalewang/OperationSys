@@ -1081,12 +1081,18 @@ function hpDetail(g){const r=hpOf(g),c=r&&hpParse(r.isi),L=r?hpCek(g,c):[],s=hpS
  if($('hpo'))$('hpo').onclick=()=>{const x=hpOf(g);if(!x)return;delete x.revAt;delete x.revBy;save();render()};if($('hpl'))$('hpl').onclick=()=>hpView(g,hpOf(g).kirim);
  if($('hpu'))$('hpu').onclick=()=>confirmBox('Ganti naskah tim Document dengan revisi Tour Leader? Perubahan yang belum dikirim akan hilang.','Pakai revisi TL',()=>{const x=hpOf(g);if(!x||!x.kirim)return;x.isi=x.kirim;delete x.revAt;delete x.revBy;save();toast('Revisi TL dipakai ✓');render()})}
 /* Siapa Tour Leader yang boleh membaca tiap data (field _tlv, dipakai firestore.rules dan query di main.js).
-   Isi: grup miliknya, berkas yang dikirim ke TL, itinerary yang dipakai, dan data menu TOUR LEADER. g._tlIt = itinerary yang dipakai grup. */
+   Isi: berkas yang dikirim ke TL, itinerary yang dipakai, dan data menu TOUR LEADER.
+   Data grup asli (timelimit, seat, catatan) TIDAK dibagikan: TL hanya menerima salinan ringkas berisi field GTL,
+   disimpan di tlData jenis "Grup TL" (id gt_<id grup>). _tlIt di salinan itu = itinerary yang dipakai grup. */
+const GTJ='Grup TL',GTL=['destinasi','periode','tglBerangkat','tglPulang','tahun','bulan','kategori','airlines','tourLeader','status','goAt','goBy','sellCol','sellId','sellHash'];
+const grupTL=()=>{DB.groups=rows('tlData').filter(r=>r.jenis==GTJ&&r.g).map(r=>({...r.g,id:r.gid}))};
 const VISC=['groups','files','productHighlight','offering','tlData'];
-function syncVis(){let ch=0;const W=new Map(),add=(r,n)=>{if(!r||!n)return;if(!W.has(r))W.set(r,new Set());W.get(r).add(n)},own=new Map();
- rows('groups').forEach(g=>{const n=g.status!='Cancel'&&g.tourLeader||'';let it='';if(n){own.set(g.id,n);add(g,n);const sl=g.goAt&&sellOf(g),h=hpSent(g)&&hpSrc(g);add(sl,n);if(h)add(h.r,n);it=(sl&&sl.id)||(h&&h.r&&!h.fin&&h.r.id)||''}if((g._tlIt||'')!==it){if(it)g._tlIt=it;else delete g._tlIt;ch++}});
+function syncVis(){let ch=0;const GT=new Map(rows('tlData').filter(r=>r.jenis==GTJ).map(r=>[r.id,r])),W=new Map(),add=(r,n)=>{if(!r||!n)return;if(!W.has(r))W.set(r,new Set());W.get(r).add(n)},own=new Map();
+ rows('groups').forEach(g=>{const n=g.status!='Cancel'&&g.tourLeader||'';let it='';if(n){own.set(g.id,n);const sl=g.goAt&&sellOf(g),h=hpSent(g)&&hpSrc(g);add(sl,n);if(h)add(h.r,n);it=(sl&&sl.id)||(h&&h.r&&!h.fin&&h.r.id)||''}if('_tlIt' in g){delete g._tlIt;ch++}
+  if(n){const o={};GTL.forEach(k=>{if(g[k]!==undefined&&g[k]!==null&&g[k]!=='')o[k]=g[k]});if(it)o._tlIt=it;let r=GT.get('gt_'+g.id);if(!r){r={id:'gt_'+g.id,ord:0,jenis:GTJ,gid:g.id};rows('tlData').push(r);ch++}else GT.delete(r.id);if(tfStab(r.g)!==tfStab(o)){r.g=o;ch++}}});
+ if(GT.size){DB.tlData=rows('tlData').filter(r=>!GT.has(r.id));ch+=GT.size}
  rows('files').forEach(r=>{if(r.tlAt&&(r.jenis==JF||r.jenis==JO))add(r,own.get(r.grupId))});
- rows('tlData').forEach(r=>{if(r.jenis==HFT)new Set(own.values()).forEach(n=>{if(up(n)==up(r.nama))add(r,n)});else if(r.jenis!=HFJ&&(r.jenis!=HP||(r.tlAt&&r.kirim)))add(r,own.get(r.grupId))});
+ rows('tlData').forEach(r=>{if(r.jenis==HFT)new Set(own.values()).forEach(n=>{if(up(n)==up(r.nama))add(r,n)});else if(r.jenis==GTJ)add(r,own.get(r.gid));else if(r.jenis!=HFJ&&(r.jenis!=HP||(r.tlAt&&r.kirim)))add(r,own.get(r.grupId))});
  VISC.forEach(c=>rows(c).forEach(r=>{const w=[...(W.get(r)||[])].sort();if(JSON.stringify(r._tlv||[])===JSON.stringify(w))return;if(w.length)r._tlv=w;else delete r._tlv;ch++}));return ch}
 /* TOUR LEADER > Halper: hanya yang sudah dikirim. Data lama (nama pendamping) tetap tampil di bawah kalau ada. */
 function tlHalper(){const s=SS('tlHalper'),old=rows('tlData').filter(r=>r.jenis=='Halper'),YM=ymTabs('tlHalper',rows('groups').filter(x=>x.status!='Cancel'&&hpSent(x))),G=gFilt(YM.out);
@@ -1295,6 +1301,6 @@ function cardTbl(root){(root||document).querySelectorAll('.tbl>table').forEach(t
 try{const mo=new MutationObserver(()=>{if(MOB())cardTbl($('main'))});mo.observe($('main'),{childList:true,subtree:true});
  const mo2=new MutationObserver(()=>{if(MOB())cardTbl($('modal'))});mo2.observe($('modal'),{childList:true,subtree:true})}catch(e){}
 window.APP={DB,ARR,get ME(){return ME},setMe(m){ME=m},sort:sortCol,label:logLabel,flabel:fieldLabel,fvalue:fieldValue,menu:COLMENU,
- start(){ensure(DB);ARR.forEach(sortCol);started=true;if(akunTL()){cur='tlHalper';render();return}fixRemarks();syncMat();save();backfillKode();render()},
- refresh(){if(!started)return;if(akunTL()){render();return}backfillKode();if(syncTL()|syncPax()|syncMat()|syncHand()|syncVis()|fixRemarks())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
+ start(){ensure(DB);ARR.forEach(sortCol);started=true;if(akunTL()){grupTL();cur='tlHalper';render();return}fixRemarks();syncMat();save();backfillKode();render()},
+ refresh(){if(!started)return;if(akunTL()){grupTL();render();return}backfillKode();if(syncTL()|syncPax()|syncMat()|syncHand()|syncVis()|fixRemarks())save();if(QCUR&&rows('product').includes(QCUR.p))quot(QCUR.s,QCUR.p);else{if(QCUR)toast('Data quotation ini sudah dihapus oleh user lain',1);render()}},busyUI(){const a=document.activeElement;return $('modal').innerHTML!==''||(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))},
  setSync(t){SYNC=t;const e=$('syncst');if(e)e.textContent=t}};

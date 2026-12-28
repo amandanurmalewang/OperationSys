@@ -57,7 +57,7 @@ git push -u origin main
 | Kelola User, Log Aktivitas, Impor/Ekspor | ✅ | ❌ |
 | Mengubah / menghapus log | ❌ | ❌ |
 
-**Tour Leader**: role khusus yang hanya membuka menu TOUR LEADER untuk grupnya sendiri (Halper, Pre Departure, Dokumen Trip, Allowance & Fee), hanya melihat, kecuali **Revisi** Halper yang sudah dikirim. Di Kelola User, hubungkan akun ke nama Tour Leader yang sama dengan di Monthly Report. Pembatasannya dijaga `firestore.rules` lewat field `_tlv` yang diisi otomatis setiap kali Staff menyimpan data. **Urutan mengaktifkan:** (1) Publish `firestore.rules`, (2) Super Admin / Staff membuka aplikasi sekali, (3) tambahkan user Tour Leader.
+**Tour Leader**: role khusus yang hanya membuka menu TOUR LEADER untuk grupnya sendiri (Halper, Pre Departure, Dokumen Trip, Allowance & Fee), hanya melihat, kecuali **Revisi** Halper yang sudah dikirim. Di Kelola User, hubungkan akun ke nama Tour Leader yang sama dengan di Monthly Report. TL tidak menerima data timelimit, seat, maupun catatan grup. Pembatasannya dijaga `firestore.rules` lewat field `_tlv` yang diisi otomatis setiap kali Staff menyimpan data. **Urutan mengaktifkan:** (1) Publish `firestore.rules`, (2) Super Admin / Staff membuka aplikasi sekali, (3) tambahkan user Tour Leader.
 
 Super Admin utama ditentukan di **dua tempat** yang harus sama: `public/js/config.js` (`SUPER_EMAIL`) dan fungsi `isRoot()` di `firestore.rules`. Super Admin tambahan bisa dibuat dari menu Kelola User (role *Super Admin*).
 

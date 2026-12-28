@@ -80,7 +80,7 @@ function applySnap(col,snap){let changed=false;
     if(!same){setLocal(col,id,val);changed=true}SH.set(key,mkSh(col,id,val))});
   if(changed&&ARR.includes(col))APPX.sort(col);return changed}
 // Tour Leader hanya memuat data yang ditandai untuknya (field _tlv, diisi syncVis di app.js) + daftar master
-const isTL=()=>ME.role=='tour_leader',TLC=['groups','files','productHighlight','offering','tlData'];
+const isTL=()=>ME.role=='tour_leader',TLC=['files','productHighlight','offering','tlData'];
 function applyOne(s){if(s.exists()&&!s.metadata.hasPendingWrites){const val=s.data().d;setLocal('meta',s.id,val);SH.set('meta/'+s.id,mkSh('meta',s.id,val))}return false}
 function attach(){return Promise.all((isTL()?[...TLC,'master']:ALLC).map(col=>new Promise((res,rej)=>{let first=true;const mst=col=='master';
   onSnapshot(mst?doc(db,'meta','master'):isTL()?query(collection(db,col),where('_tlv','array-contains',ME.tl)):collection(db,col),s=>{const ch=mst?applyOne(s):applySnap(col,s);if(first){first=false;res()}else if(ch){pendingRefresh=true;refresh()}},e=>{if(first){first=false;rej(e)}else console.warn(col,e)})})))}
@@ -112,12 +112,13 @@ async function flush(){
     if(isTL()){const mine=ops.filter(x=>x.col=='tlData'&&!x.del&&x.sh&&x.o.jenis=='Hal Perhatian');ops.length=0;ops.push(...mine)} // TL hanya boleh merevisi Halper
     const tasks=ops.map(op=>async()=>{const ref=doc(db,op.col,op.id);
       try{
-        if(op.del){await deleteDoc(ref);SH.delete(op.key);if(op.col=='files'&&op.sh.o.parts)delParts(op.sh.o.pid,op.sh.o.parts);const d=describe(op.col,op.id,op.sh.o,null);await writeLog({action:'delete',col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:[]});return}
+        if(op.del){await deleteDoc(ref);SH.delete(op.key);if(op.id.startsWith('gt_'))return;if(op.col=='files'&&op.sh.o.parts)delParts(op.sh.o.pid,op.sh.o.parts);const d=describe(op.col,op.id,op.sh.o,null);await writeLog({action:'delete',col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:[]});return}
         const isArr=ARR.includes(op.col);let payload,action='update';
         if(isArr){if(!op.sh){payload=op.o;action='create'}else{payload={};Object.keys(op.o).forEach(k=>{if(JSON.stringify(op.o[k])!==JSON.stringify(op.sh.o[k]))payload[k]=op.o[k]});Object.keys(op.sh.o).forEach(k=>{if(!(k in op.o))payload[k]=deleteField()})}}
         else payload={d:op.o};
         await setDoc(ref,payload,isArr&&op.sh?{merge:true}:undefined);
         SH.set(op.key,{col:op.col,id:op.id,s:op.s,o:op.o});
+        if(op.col=='tlData'&&op.id.startsWith('gt_'))return; // salinan ringkas grup untuk TL, otomatis
         if(isArr&&action=='update'&&Object.keys(payload).every(k=>k=='_tlv'||k=='_tlIt'))return; // penanda akses otomatis, tidak perlu dicatat di log
         const d=describe(op.col,op.id,op.sh?.o,op.o);if(action=='update'&&!d.changes.length&&!isArr)d.changes=[];
         await writeLog({action,col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:d.changes,...(d.note?{note:d.note}:{})});

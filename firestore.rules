@@ -23,6 +23,7 @@ service cloud.firestore {
         && get(allowedPath()).data.get('role', 'staff') != 'tour_leader');
     }
     // Tour Leader: hanya data yang ditandai untuk namanya (field _tlv, diisi otomatis oleh aplikasi).
+    // Koleksi groups tidak dibuka: TL hanya menerima salinan ringkas tanpa timelimit (tlData jenis "Grup TL").
     // Boleh merevisi Halper yang sudah dikirim; selain itu hanya membaca.
     function isTL() {
       return signedIn() && exists(allowedPath()) && get(allowedPath()).data.active == true
@@ -33,7 +34,7 @@ service cloud.firestore {
       return get(allowedPath()).data.tl;
     }
     function tlColl(c) {
-      return c in ['groups','files','productHighlight','offering','tlData'];
+      return c in ['files','productHighlight','offering','tlData'];
     }
     function isSuper() {
       return isRoot() || (isMember() && get(allowedPath()).data.role == 'super_admin');
