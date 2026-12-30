@@ -139,7 +139,7 @@ service cloud.firestore {
         && resource.data.jenis == 'Hal Perhatian'
         && resource.data.get('tlAt', '') != ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isi','kirim','revAt','revBy']);
-      allow create: if isMember() && dataColl(coll) && (coll != 'product' || aprCreateOk())
+      allow create: if isMember() && dataColl(coll) && (coll != 'product' || isRoot() || aprCreateOk())
         && (coll != 'files' || isRoot() || invStaffOk(request.resource.data)); // root: supaya cadangan bisa diimpor
       allow update: if isMember() && dataColl(coll)
         && (coll != 'product' || !aprChanged() || aprOwnerOk() || aprStaffOk())

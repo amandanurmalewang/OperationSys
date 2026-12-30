@@ -72,6 +72,8 @@ const fromDoc=(col,id,data)=>ARR.includes(col)?{...data,id}:data.d;
 let pendingRefresh=false;
 function refresh(){if(!pendingRefresh)return;if(APPX.busyUI())return;pendingRefresh=false;APPX.refresh()}
 document.addEventListener('focusout',()=>setTimeout(refresh,250));
+// Master Data yang belum pernah tersimpan masih berisi daftar bawaan: daftar dari server yang dipakai
+const baseOf=(sh,col,id,mine,theirs)=>sh?sh.o:col=='meta'&&id=='master'&&mine?clean(Object.fromEntries(Object.entries(mine).filter(([k])=>k in theirs))):undefined;
 const INF=new Map(); // key yang sedang ditulis -> kiriman server yang datang selama itu (diproses setelah tulisan selesai)
 const VER=new Map(); // key -> nomor versi (n) terakhir untuk manifest, perlengkapan, timelimit, master
 // data = isi dokumen dari server, null = dokumen dihapus. Perubahan lokal yang belum tersimpan digabung, tidak ditimpa.
@@ -83,7 +85,7 @@ function applyDoc(col,id,data){const key=col+'/'+id,sh=SH.get(key),cur=getLocal(
   const val=clean(fromDoc(col,id,data)),before=JSON.stringify(clean(cur));
   if(cur===undefined||cur===null||typeof cur!='object')setLocal(col,id,val);
   else if(arr)sh?mergeFields(sh.o,cur,val):replaceInPlace(cur,val);
-  else merge3(sh?sh.o:undefined,cur,val);
+  else merge3(baseOf(sh,col,id,cur,val),cur,val);
   SH.set(key,mkSh(col,id,val));
   return JSON.stringify(clean(getLocal(col,id)))!==before}
 function applySnap(col,snap){let changed=false;
@@ -130,7 +132,7 @@ async function flush(){
         if(now===undefined)return;const o=clean(now),s=JSON.stringify(o);if(sh?sh.s===s:isEmpty(o))return;
         let payload={},action='update';
         if(!isArr){ // satu dokumen dipakai bersama: baca isi terbaru, gabungkan, baru tulis
-          let n=0,all=null;await runTransaction(db,async tx=>{const c=await tx.get(ref),x=c.exists()?c.data():null;all=clean(o);if(x)all=merge3(sh?sh.o:undefined,all,clean(x.d));n=(x&&x.n||0)+1;tx.set(ref,{d:all,n})});
+          let n=0,all=null;await runTransaction(db,async tx=>{const c=await tx.get(ref),x=c.exists()?c.data():null;all=clean(o);if(x){const t=clean(x.d);all=merge3(baseOf(sh,col,id,all,t),all,t)}n=(x&&x.n||0)+1;tx.set(ref,{d:all,n})});
           const l=getLocal(col,id);if(l&&typeof l=='object'){const b=JSON.stringify(clean(l));merge3(o,l,all);if(JSON.stringify(clean(l))!==b)pendingRefresh=true}
           SH.set(key,mkSh(col,id,all));VER.set(key,n)}
         else{
