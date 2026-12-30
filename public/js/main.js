@@ -1,8 +1,9 @@
 // Login (Firebase Auth) + sinkronisasi data (Firestore) + log aktivitas.
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,sendEmailVerification,GoogleAuthProvider,signInWithPopup,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,where,orderBy,limit,startAfter,serverTimestamp,deleteField,Bytes} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,updateDoc,runTransaction,FieldPath,query,where,orderBy,limit,startAfter,serverTimestamp,deleteField,Bytes} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {FIREBASE_CONFIG,SUPER_EMAIL} from "./config.js";
+import {merge3,mergeFields} from "./merge.js";
 
 const $=id=>document.getElementById(id), gate=$('gate');
 const ROOT=SUPER_EMAIL.toLowerCase();
@@ -71,22 +72,34 @@ const fromDoc=(col,id,data)=>ARR.includes(col)?{...data,id}:data.d;
 let pendingRefresh=false;
 function refresh(){if(!pendingRefresh)return;if(APPX.busyUI())return;pendingRefresh=false;APPX.refresh()}
 document.addEventListener('focusout',()=>setTimeout(refresh,250));
+const INF=new Map(); // key yang sedang ditulis -> kiriman server yang datang selama itu (diproses setelah tulisan selesai)
+const VER=new Map(); // key -> nomor versi (n) terakhir untuk manifest, perlengkapan, timelimit, master
+// data = isi dokumen dari server, null = dokumen dihapus. Perubahan lokal yang belum tersimpan digabung, tidak ditimpa.
+function applyDoc(col,id,data){const key=col+'/'+id,sh=SH.get(key),cur=getLocal(col,id),mineNew=sh&&cur!==undefined&&JSON.stringify(clean(cur))!==sh.s;
+  if(!data){if(!sh)return false; // belum pernah tersimpan di server (mis. ditolak): jangan dibuang dari layar
+    SH.delete(key);if(cur===undefined)return false;removeLocal(col,id);if(mineNew)toast('Data yang baru Anda ubah sudah dihapus oleh user lain');return true}
+  const arr=ARR.includes(col);
+  if(!arr){if(data.n!=null&&data.n<=(VER.get(key)||0))return false;VER.set(key,data.n||0)} // kiriman lama
+  const val=clean(fromDoc(col,id,data)),before=JSON.stringify(clean(cur));
+  if(cur===undefined||cur===null||typeof cur!='object')setLocal(col,id,val);
+  else if(arr)sh?mergeFields(sh.o,cur,val):replaceInPlace(cur,val);
+  else merge3(sh?sh.o:undefined,cur,val);
+  SH.set(key,mkSh(col,id,val));
+  return JSON.stringify(clean(getLocal(col,id)))!==before}
 function applySnap(col,snap){let changed=false;
-  snap.docChanges().forEach(ch=>{const id=ch.doc.id,key=col+'/'+id;if(ch.doc.metadata.hasPendingWrites)return; // gema dari tulisan lokal
-    const sh=SH.get(key),cur=getLocal(col,id);
-    if(sh&&cur!==undefined&&JSON.stringify(clean(cur))!==sh.s)return;                                  // ada perubahan lokal yang belum tersimpan
-    if(ch.type=='removed'){removeLocal(col,id);SH.delete(key);changed=true;return}
-    const val=fromDoc(col,id,ch.doc.data()),same=cur!==undefined&&JSON.stringify(clean(cur))===JSON.stringify(clean(val));
-    if(!same){setLocal(col,id,val);changed=true}SH.set(key,mkSh(col,id,val))});
+  snap.docChanges({includeMetadataChanges:true}).forEach(ch=>{const id=ch.doc.id,key=col+'/'+id;if(ch.doc.metadata.hasPendingWrites)return; // gema dari tulisan lokal
+    const data=ch.type=='removed'?null:ch.doc.data();
+    if(INF.has(key)){INF.get(key).push(data);return}
+    if(applyDoc(col,id,data))changed=true});
   if(changed&&ARR.includes(col))APPX.sort(col);return changed}
 // Tour Leader hanya memuat data yang ditandai untuknya (field _tlv, diisi syncVis di app.js) + daftar master
 const isTL=()=>ME.role=='tour_leader',TLC=['files','productHighlight','offering','tlData'];
 function applyOne(s){if(s.exists()&&!s.metadata.hasPendingWrites){const val=s.data().d;setLocal('meta',s.id,val);SH.set('meta/'+s.id,mkSh('meta',s.id,val))}return false}
 function attach(){return Promise.all((isTL()?[...TLC,'master']:ALLC).map(col=>new Promise((res,rej)=>{let first=true;const mst=col=='master';
-  onSnapshot(mst?doc(db,'meta','master'):isTL()?query(collection(db,col),where('_tlv','array-contains',ME.tl)):collection(db,col),s=>{const ch=mst?applyOne(s):applySnap(col,s);if(first){first=false;res()}else if(ch){pendingRefresh=true;refresh()}},e=>{if(first){first=false;rej(e)}else console.warn(col,e)})})))}
+  onSnapshot(mst?doc(db,'meta','master'):isTL()?query(collection(db,col),where('_tlv','array-contains',ME.tl)):collection(db,col),{includeMetadataChanges:true},s=>{const ch=mst?applyOne(s):applySnap(col,s);if(first){first=false;res()}else if(ch){pendingRefresh=true;refresh()}},e=>{if(first){first=false;rej(e)}else console.warn(col,e)})})))}
 
 // ---------- Simpan (diff terhadap SH, tulis perubahan + log) ----------
-const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail','sellHash','sellCol','auto','pid','parts','it','srcId','srcCol','upAt','upBy','opTipe','_tlv','_tlIt']);
+const KEYS_SKIP=new Set(['id','ord','aprHash','aprEmail','invHash','invMEmail','invFEmail','invREmail','invReqEmail','sellHash','sellCol','auto','pid','parts','it','srcId','srcCol','upAt','upBy','opTipe','_tlv','_tlIt']);
 function localMap(){const m=new Map();
   ARR.forEach(c=>(DB[c]||[]).forEach(d=>m.set(c+'/'+d.id,{col:c,id:d.id,val:d})));
   KEYED.forEach(c=>Object.entries(DB[c]||{}).forEach(([id,v])=>m.set(c+'/'+id,{col:c,id,val:v})));
@@ -102,37 +115,50 @@ function describe(col,id,o,n){ // -> {menu,ref,changes,note}
   if(id=='tldone'){const ch=[];new Set([...Object.keys(o||{}),...Object.keys(n||{})]).forEach(k=>{if((o||{})[k]!==(n||{})[k]){const[c,rid,f]=k.split('|'),r=(DB[c]||[]).find(x=>x.id==rid);ch.push({f:(APPX.flabel(c,f)||f)+(r?' · '+(c=='groups'?APPX.label('groups',r):r.destinasi||''):''),from:'',to:(n||{})[k]?'ditandai selesai':'batal selesai'})}});return{menu:'Timelimit',ref:'',changes:ch.slice(0,25)}}
   if(id=='master'){const ch=[];new Set([...Object.keys(o||{}),...Object.keys(n||{})]).forEach(k=>{const[add,rem]=setDiff((o||{})[k],(n||{})[k]);if(add.length)ch.push({f:k,from:'',to:'+ '+add.join(', ')});if(rem.length)ch.push({f:k,from:rem.join(', '),to:'dihapus'})});return{menu:'Master Data',ref:'',changes:ch.slice(0,25)}}
   return{menu:col=='product'?(n?.tipe||o?.tipe?'Quotation '+(n?.tipe||o?.tipe)+(((n?.tipe||o?.tipe)=='Series'||(n?.tipe||o?.tipe)=='Incentive')&&(n?.kategori||o?.kategori)?' '+(n?.kategori||o?.kategori):''):'Quotation'):col=='productHighlight'?'Itinerary Series '+(n?.kategori||o?.kategori||'Leisure'):col=='tlData'?'Tour Leader – '+(n?.jenis||o?.jenis||''):col=='offering'?'Offering Incentive '+(n?.kategori||o?.kategori||'Leisure'):APPX.menu[col],ref:APPX.label(col,n||o,id),changes:o&&n?fieldChanges(col,o,n):[]}}
-let busy=false,again=false,dirty=false,timer=null,failMsg='';
+let busy=false,again=false,dirty=false,failed=false,tries=0,timer=null,failMsg='';
+const RETRY=[5,15,30,60,120,300]; // detik; simpan yang gagal dicoba lagi otomatis
 async function pool(tasks,n=15){const it=tasks[Symbol.iterator]();await Promise.all(Array.from({length:Math.min(n,tasks.length)},async()=>{for(let t=it.next();!t.done;t=it.next())await t.value()}))}
 async function flush(){
-  if(busy){again=true;return}busy=true;dirty=false;APPX.setSync('Menyimpan…');const errs=[];
+  if(busy){again=true;return}clearTimeout(timer);busy=true;dirty=false;APPX.setSync('Menyimpan…');const errs=[];
   try{const cur=localMap(),ops=[];
     cur.forEach((e,key)=>{const o=clean(e.val),s=JSON.stringify(o),sh=SH.get(key);if(sh&&sh.s===s)return;if(!sh&&isEmpty(o))return;ops.push({key,...e,o,s,sh})});
     SH.forEach((sh,key)=>{if(!cur.has(key)&&ARR.includes(sh.col))ops.push({key,col:sh.col,id:sh.id,del:true,sh})});
     if(isTL()){const mine=ops.filter(x=>x.col=='tlData'&&!x.del&&x.sh&&x.o.jenis=='Hal Perhatian');ops.length=0;ops.push(...mine)} // TL hanya boleh merevisi Halper
-    const tasks=ops.map(op=>async()=>{const ref=doc(db,op.col,op.id);
-      try{
-        if(op.del){await deleteDoc(ref);SH.delete(op.key);if(op.id.startsWith('gt_'))return;if(op.col=='files'&&op.sh.o.parts)delParts(op.sh.o.pid,op.sh.o.parts);const d=describe(op.col,op.id,op.sh.o,null);await writeLog({action:'delete',col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:[]});return}
-        const isArr=ARR.includes(op.col);let payload,action='update';
-        if(isArr){if(!op.sh){payload=op.o;action='create'}else{payload={};Object.keys(op.o).forEach(k=>{if(JSON.stringify(op.o[k])!==JSON.stringify(op.sh.o[k]))payload[k]=op.o[k]});Object.keys(op.sh.o).forEach(k=>{if(!(k in op.o))payload[k]=deleteField()})}}
-        else payload={d:op.o};
-        await setDoc(ref,payload,isArr&&op.sh?{merge:true}:undefined);
-        SH.set(op.key,{col:op.col,id:op.id,s:op.s,o:op.o});
-        if(op.col=='tlData'&&op.id.startsWith('gt_'))return; // salinan ringkas grup untuk TL, otomatis
+    const tasks=ops.map(op=>async()=>{const{key,col,id}=op,ref=doc(db,col,id),isArr=ARR.includes(col);INF.set(key,[]);
+      try{const sh=SH.get(key),now=getLocal(col,id); // baca ulang: bisa sudah berubah selama antre
+        if(op.del){if(now!==undefined||!sh)return;await deleteDoc(ref);SH.delete(key);if(id.startsWith('gt_'))return;if(col=='files'&&sh.o.parts)delParts(sh.o.pid,sh.o.parts);const d=describe(col,id,sh.o,null);await writeLog({action:'delete',col,docId:id,menu:d.menu,ref:d.ref,changes:[]});return}
+        if(now===undefined)return;const o=clean(now),s=JSON.stringify(o);if(sh?sh.s===s:isEmpty(o))return;
+        let payload={},action='update';
+        if(!isArr){ // satu dokumen dipakai bersama: baca isi terbaru, gabungkan, baru tulis
+          let n=0,all=null;await runTransaction(db,async tx=>{const c=await tx.get(ref),x=c.exists()?c.data():null;all=clean(o);if(x)all=merge3(sh?sh.o:undefined,all,clean(x.d));n=(x&&x.n||0)+1;tx.set(ref,{d:all,n})});
+          const l=getLocal(col,id);if(l&&typeof l=='object'){const b=JSON.stringify(clean(l));merge3(o,l,all);if(JSON.stringify(clean(l))!==b)pendingRefresh=true}
+          SH.set(key,mkSh(col,id,all));VER.set(key,n)}
+        else{
+          if(!sh){payload=o;action='create';await setDoc(ref,o)}
+          else{Object.keys(o).forEach(k=>{if(JSON.stringify(o[k])!==JSON.stringify(sh.o[k]))payload[k]=o[k]});Object.keys(sh.o).forEach(k=>{if(!(k in o))payload[k]=deleteField()});
+            const L=Object.entries(payload).flatMap(([k,v])=>[new FieldPath(k),v]);
+            try{await updateDoc(ref,...L)}catch(e){if(e.code!='not-found')throw e;INF.get(key).push(null);return}} // sudah dihapus user lain
+          SH.set(key,{col,id,s,o})}
+        if(col=='tlData'&&id.startsWith('gt_'))return; // salinan ringkas grup untuk TL, otomatis
         if(isArr&&action=='update'&&Object.keys(payload).every(k=>k=='_tlv'||k=='_tlIt'))return; // penanda akses otomatis, tidak perlu dicatat di log
-        const d=describe(op.col,op.id,op.sh?.o,op.o);if(action=='update'&&!d.changes.length&&!isArr)d.changes=[];
-        await writeLog({action,col:op.col,docId:op.id,menu:d.menu,ref:d.ref,changes:d.changes,...(d.note?{note:d.note}:{})});
-      }catch(e){errs.push(e)}});
+        const d=describe(col,id,sh?.o,o);
+        await writeLog({action,col,docId:id,menu:d.menu,ref:d.ref,changes:d.changes,...(d.note?{note:d.note}:{})});
+      }catch(e){errs.push(e)}
+      finally{const q=INF.get(key)||[];INF.delete(key);let ch=false;(isArr?q.slice(-1):q).forEach(x=>{if(applyDoc(col,id,x))ch=true});if(ch){if(isArr)APPX.sort(col);pendingRefresh=true}}});
     await pool(tasks)}
   catch(e){errs.push(e)}
   busy=false;
-  if(errs.length){const e=errs[0];failMsg=e.code=='permission-denied'?'Tidak punya izin menyimpan (cek aturan database / status akun).':(e.message||'Gagal menyimpan');APPX.setSync('⚠ Gagal menyimpan');toast(failMsg)}
-  else APPX.setSync(dirty||again?'Menyimpan…':'Tersimpan ✓');
-  if(again||dirty){again=false;schedule()}}
+  failed=errs.length>0;
+  if(failed){const e=errs[0],m=(e.code=='permission-denied'?'Tidak punya izin menyimpan (cek aturan database / status akun).':(e.message||'Gagal menyimpan'))+' Dicoba lagi otomatis, jangan tutup halaman ini.';
+    APPX.setSync('⚠ Belum tersimpan, dicoba lagi…');if(m!==failMsg)toast(m);failMsg=m;schedule(RETRY[Math.min(tries++,RETRY.length-1)]*1000)}
+  else{tries=0;failMsg='';APPX.setSync(dirty||again?'Menyimpan…':'Tersimpan ✓')}
+  if(again||dirty){again=false;schedule()}
+  refresh()}
 function toast(m){const t=document.createElement('div');t.className='err';t.textContent='⚠ '+m;$('toast').appendChild(t);setTimeout(()=>t.remove(),9000)}
-function schedule(){clearTimeout(timer);timer=setTimeout(flush,700)}
+function schedule(ms=700){clearTimeout(timer);timer=setTimeout(flush,ms)}
+window.addEventListener('online',()=>{if(failed)schedule(500)});
 window.APP_HOOKS={save(){dirty=true;APPX.setSync('Belum tersimpan…');schedule()}};
-window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(dirty||busy||failed){e.preventDefault();e.returnValue=''}});
 
 // ---------- Isi file (koleksi fileParts): dipotong 900 KB, hanya diambil saat berkas dibuka ----------
 const PART=900*1024,partRef=(id,i)=>doc(db,'fileParts',id+'_'+i);

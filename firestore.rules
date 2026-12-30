@@ -71,6 +71,52 @@ service cloud.firestore {
         && request.resource.data.get('aprAt', '') == '';
     }
 
+    // ---- Approval Invoice (koleksi files, jenis 'Invoice') ----
+    // Urutan: diajukan (invSt 'Manager') -> Manager Operation / Super Admin utama ('Finance') -> role Finance ('Disetujui').
+    // Isi invoice yang sedang atau sudah di-approve tidak bisa diubah tanpa menghapus approval-nya.
+    function isFinance() {
+      return !isRoot() && isMember() && get(allowedPath()).data.role == 'finance';
+    }
+    function invKeysM() { return ['invMBy','invMEmail','invMAt']; }
+    function invKeysF() { return ['invFBy','invFEmail','invFAt']; }
+    function invKeysR() { return ['invRBy','invREmail','invRAt','invNote']; }
+    function invAffected(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+    function invChanged() {
+      return invAffected(['invSt','invReqBy','invReqEmail','invReqAt','invHash'])
+        || invAffected(invKeysM()) || invAffected(invKeysF()) || invAffected(invKeysR());
+    }
+    function invContent() {
+      return invAffected(['jenis','grupId','landOperator','noInvoice','nominal','jatuhTempo','link','file','file_n','pid','parts']);
+    }
+    function invNoM(d) { return d.get('invMBy','') == '' && d.get('invMEmail','') == '' && d.get('invMAt','') == ''; }
+    function invNoF(d) { return d.get('invFBy','') == '' && d.get('invFEmail','') == '' && d.get('invFAt','') == ''; }
+    function invNoR(d) { return d.get('invRBy','') == '' && d.get('invREmail','') == '' && d.get('invRAt','') == '' && d.get('invNote','') == ''; }
+    // Semua user: mengajukan, atau mengosongkan approval
+    function invStaffOk(d) {
+      return invNoM(d) && invNoF(d) && invNoR(d)
+        && (d.get('invSt','') == ''
+            || (d.get('invSt','') == 'Manager' && d.get('jenis','') == 'Invoice' && d.get('invReqEmail','') == mail()));
+    }
+    function invManagerOk(o, d) {
+      return isRoot() && o.get('invSt','') == 'Manager' && d.get('invSt','') == 'Finance'
+        && d.get('invMEmail','') == mail() && invNoF(d) && invNoR(d);
+    }
+    function invFinanceOk(o, d) {
+      return isFinance() && o.get('invSt','') == 'Finance' && d.get('invSt','') == 'Disetujui'
+        && d.get('invFEmail','') == mail() && !invAffected(invKeysM()) && invNoR(d);
+    }
+    function invRevisiOk(o, d) {
+      return ((isRoot() && o.get('invSt','') == 'Manager') || (isFinance() && o.get('invSt','') == 'Finance'))
+        && d.get('invSt','') == 'Revisi' && d.get('invREmail','') == mail() && invNoM(d) && invNoF(d);
+    }
+    function invUpdateOk(o, d) {
+      return (!invChanged() && (!invContent() || o.get('invSt','') in ['', 'Revisi']))
+        || invStaffOk(d)
+        || (!invContent() && (invManagerOk(o, d) || invFinanceOk(o, d) || invRevisiOk(o, d)));
+    }
+
     // ---- Data operasional ----
     function dataColl(c) {
       return c in ['groups','push','release','product','productHighlight','offering',
@@ -93,10 +139,13 @@ service cloud.firestore {
         && resource.data.jenis == 'Hal Perhatian'
         && resource.data.get('tlAt', '') != ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isi','kirim','revAt','revBy']);
-      allow create: if isMember() && dataColl(coll) && (coll != 'product' || aprCreateOk());
+      allow create: if isMember() && dataColl(coll) && (coll != 'product' || aprCreateOk())
+        && (coll != 'files' || isRoot() || invStaffOk(request.resource.data)); // root: supaya cadangan bisa diimpor
       allow update: if isMember() && dataColl(coll)
-        && (coll != 'product' || !aprChanged() || aprOwnerOk() || aprStaffOk());
-      allow delete: if isMember() && dataColl(coll) && (staffDeletable(coll) || isSuper());
+        && (coll != 'product' || !aprChanged() || aprOwnerOk() || aprStaffOk())
+        && (coll != 'files' || invUpdateOk(resource.data, request.resource.data));
+      allow delete: if isMember() && dataColl(coll) && (staffDeletable(coll) || isSuper())
+        && (coll != 'files' || resource.data.get('invSt','') != 'Disetujui' || isSuper());
     }
 
     // ---- Isi file yang diunggah (dipotong per ±900 KB), dibaca satu per satu saat berkas dibuka ----

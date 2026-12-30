@@ -65,6 +65,10 @@ Super Admin utama ditentukan di **dua tempat** yang harus sama: `public/js/confi
 Semua Quotation (Series dan Incentive, Umroh dan Leisure) punya kotak **Approval Owner**. Alurnya: tim klik **Ajukan ke Owner** (status Diajukan) → Owner membuka Dashboard › Menunggu Approval → **Approve** (nama dan tanggal-jam terisi otomatis, status Released) atau **Revisi** + catatan (kembali ke Draft). Kalau angka quotation diubah setelah diajukan atau disetujui, approval otomatis dihapus dan harus diajukan ulang.
 Owner didaftarkan di Kelola User dengan role **Owner**. Super Admin utama juga boleh approve sebagai cadangan. Aturan di `firestore.rules` memastikan hanya Owner yang bisa menulis keputusan approval; staff hanya bisa mengajukan. **Setelah mengganti `firestore.rules`, klik Publish di Firebase Console.**
 
+## Approval Invoice
+Menu **FOLDER → Penawaran LA & Invoice**, kolom **Approval** (juga di Dashboard). Alurnya: tim klik **Ajukan approval** → **Manager Operation** (Super Admin utama) approve → **Finance** approve → Disetujui. Keduanya bisa **Minta revisi** dengan catatan. Kalau isi invoice (vendor, nomor, nominal, jatuh tempo, grup, file, link) diubah setelah diajukan atau disetujui, approval otomatis dihapus. Invoice yang sudah disetujui hanya bisa dihapus Super Admin.
+Finance didaftarkan di Kelola User dengan role **Finance**; akses lainnya sama dengan Staff. **Publish ulang `firestore.rules`** supaya urutan dan hak approve dijaga oleh database, bukan hanya oleh tampilan. Centang *Dicek Operation / Rizal / Ka Yun* tetap ada sebagai catatan dan bukan approval.
+
 ## Tour Operation File (Series & Incentive)
 
 Menu **PRODUCT → Tour Operation Series File** dan **INCENTIVE → Tour Operation Incentive File**: satu tempat berkas per grup, ditambah tab **Semua Penawaran LA** untuk mencari penawaran dari semua Land Operator.
@@ -95,7 +99,8 @@ Firestore → Rules → Rules Playground. Contoh yang harus **ditolak**: `get /g
 
 ## Catatan teknis
 - **Penyimpanan**: tiap perubahan ditulis ke Firestore otomatis (± 1 detik) dan disinkronkan ke user lain. Indikator ada di bawah menu (*Tersimpan ✓*).
-- **Edit bersamaan**: penyimpanan per kolom (field). Jika dua orang mengubah *kolom yang sama* di data yang sama, yang terakhir menyimpan yang menang.
+- **Edit bersamaan**: penyimpanan per kolom (field). Jika dua orang mengubah *kolom yang sama* di data yang sama, yang terakhir menyimpan yang menang. Timelimit, Manifest, Perlengkapan, dan Master Data digabung per isian (`js/merge.js`).
+- **Gagal menyimpan**: dicoba lagi otomatis (5 detik sampai 5 menit), dan browser memberi peringatan kalau halaman ditutup sebelum tersimpan.
 - **Lampiran** (gambar/PDF) disimpan di dalam dokumen, batas ±650 KB per file (gambar otomatis dikecilkan). Untuk lampiran besar nanti perlu Firebase Storage (butuh paket Blaze).
 - **Kuota gratis Firebase (Spark)** cukup untuk tim kecil: tiap kali halaman dibuka membaca ±1.100 dokumen (50.000 baca/hari gratis).
 - **Dokumen itinerary**: tanggal tiap hari, rentang tanggal, dan jumlah hari dihitung otomatis dari *Tanggal hari ke-1*. Tidak ada foto, jadi ukuran dokumen kecil.
